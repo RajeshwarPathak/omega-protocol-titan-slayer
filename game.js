@@ -437,7 +437,7 @@
     }
 
     function renderShop() {
-        dom.shopGoldText.textContent = formatNum(gold);
+        dom.shopGoldText.textContent = isGodMode() ? '0 (GOD MODE — NO REWARDS)' : formatNum(gold);
         dom.shopTabUpgrades.classList.toggle('active', shopTab === 'upgrades');
         dom.shopTabMechs.classList.toggle('active', shopTab === 'mechs');
         dom.shopTabSkins.classList.toggle('active', shopTab === 'skins');
@@ -576,13 +576,13 @@
         const sk = SKINS[index];
         if (!sk || state !== 'shop') return;
         if (!unlockedSkins.has(sk.id)) {
-            if (gold < sk.cost) return;
+            if (isGodMode() || gold < sk.cost) return;
             gold -= sk.cost;
             unlockedSkins.add(sk.id);
             localStorage.setItem('omega_unlocked_skins', JSON.stringify([...unlockedSkins]));
         }
         selectedSkinId = sk.id;
-        localStorage.setItem('omega_selected_skin', sk.id);
+        if (!isGodMode()) localStorage.setItem('omega_selected_skin', sk.id);
         audio.upgrade();
         spawnBurst(player.x, player.y + 0.6, player.z, sk.trim || getCurrentMech().trim, 22, 9, 0.2);
         spawnPopup(player.x, 2.1, player.z, sk.name, sk.accent, 1.15);
@@ -592,7 +592,7 @@
 
     function upgradeMech(index) {
         const m = MECHS[index];
-        if (!m || state !== 'shop' || !unlockedMechs.has(m.id)) return;
+        if (!m || state !== 'shop' || !unlockedMechs.has(m.id) || isGodMode()) return;
         const lv = getMechLevel(m.id);
         if (lv >= 5) return;
         const cost = mechUpgradeCost(m);
@@ -614,13 +614,13 @@
         if (!m || state !== 'shop') return;
         const owned = unlockedMechs.has(m.id);
         if (!owned) {
-            if (gold < m.cost) return;
+            if (isGodMode() || gold < m.cost) return;
             gold -= m.cost;
             unlockedMechs.add(m.id);
             localStorage.setItem('omega_unlocked_mechs', JSON.stringify([...unlockedMechs]));
         }
         selectedMechId = m.id;
-        localStorage.setItem('omega_selected_mech', m.id);
+        if (!isGodMode()) localStorage.setItem('omega_selected_mech', m.id);
         applyMechToPlayer(player, m, false);
         audio.upgrade();
         spawnShockRing(player.x, player.z, m.trim, 6.2, 18, 0.38);
@@ -992,7 +992,15 @@
         beams.push({ x1, y1, z1, x2, y2, z2, color, life, maxLife: life, thickness });
     }
 
+    function isGodMode() {
+        return difficulty === 'titan';
+    }
+
     function addComboKill(pts, x, y, z) {
+        if (isGodMode()) {
+            spawnPopup(x, y + 1.2, z, 'PRACTICE', '#8fcfff', 0.95);
+            return;
+        }
         kills++;
         combo = Math.min(8, combo + 1);
         comboTimer = 3.6;
@@ -1479,18 +1487,22 @@
         }
 
         // Drops: EXACTLY 1 scaled gold coin per regular enemy, 3 giant coins for Titan Boss!
-        // Plus occasional random Health & Armor drops.
+        // Plus occasional random Health & Armor drops. (No gold coins dropped in God/Practice Mode!)
         if (isTitan) {
-            for (let c = 0; c < 3; c++) {
-                const a = (c / 3) * Math.PI * 2 + Math.random() * 0.3;
-                spawnPickup(clamp(e.x + Math.cos(a) * 1.4, -ARENA_R + 1, ARENA_R - 1), clamp(e.z + Math.sin(a) * 1.4, -ARENA_R + 1, ARENA_R - 1), 'coin', 100, 1.32);
+            if (!isGodMode()) {
+                for (let c = 0; c < 3; c++) {
+                    const a = (c / 3) * Math.PI * 2 + Math.random() * 0.3;
+                    spawnPickup(clamp(e.x + Math.cos(a) * 1.4, -ARENA_R + 1, ARENA_R - 1), clamp(e.z + Math.sin(a) * 1.4, -ARENA_R + 1, ARENA_R - 1), 'coin', 100, 1.32);
+                }
             }
             spawnPickup(e.x - 1.2, e.z + 0.8, 'heal');
             spawnPickup(e.x + 1.2, e.z + 0.8, 'armor');
         } else {
-            const coinVal = (e.kind === 'brute' || e.kind === 'mortar') ? 40 : (e.kind === 'sniper' ? 25 : 10);
-            const coinScale = (e.kind === 'brute' || e.kind === 'mortar') ? 1.02 : (e.kind === 'sniper' ? 0.80 : 0.58);
-            spawnPickup(e.x, e.z, 'coin', coinVal, coinScale);
+            if (!isGodMode()) {
+                const coinVal = (e.kind === 'brute' || e.kind === 'mortar') ? 40 : (e.kind === 'sniper' ? 25 : 10);
+                const coinScale = (e.kind === 'brute' || e.kind === 'mortar') ? 1.02 : (e.kind === 'sniper' ? 0.80 : 0.58);
+                spawnPickup(e.x, e.z, 'coin', coinVal, coinScale);
+            }
 
             const roll = Math.random();
             if (roll < 0.14) spawnPickup(clamp(e.x + 0.7, -ARENA_R + 1, ARENA_R - 1), e.z, 'heal');
@@ -2270,6 +2282,7 @@
             if (d < 1.35) {
                 audio.pickup(pk.kind);
                 if (pk.kind === 'coin') {
+                    if (isGodMode()) { pickups.splice(i, 1); continue; }
                     const val = pk.value || 10;
                     gold += val;
                     goldFlash = 0.25;
@@ -2290,6 +2303,7 @@
                     spawnPopup(player.x, 1.9, player.z, '+22% NOVA', '#22e6ff', 1.15);
                     spawnBurst(player.x, 1.0, player.z, [0.05, 0.92, 1.0], 12, 6, 0.16);
                 } else {
+                    if (isGodMode()) { pickups.splice(i, 1); continue; }
                     const bonus = 300 * combo;
                     score += bonus;
                     if (score > bestScore) {
@@ -2368,9 +2382,9 @@
 
         dom.waveText.textContent = `WAVE ${waveNum}`;
         dom.waveEnemies.textContent = `${enemies.length} HOSTILE${enemies.length === 1 ? '' : 'S'}`;
-        dom.scoreText.textContent = String(score).padStart(7, '0');
-        dom.bestText.textContent = `BEST ${String(bestScore).padStart(7, '0')}`;
-        dom.goldText.textContent = formatNum(gold);
+        dom.scoreText.textContent = isGodMode() ? 'SANDBOX' : String(score).padStart(7, '0');
+        dom.bestText.textContent = isGodMode() ? 'NO REWARDS • FUN ONLY' : `BEST ${String(bestScore).padStart(7, '0')}`;
+        dom.goldText.textContent = isGodMode() ? '0' : formatNum(gold);
         if (goldFlash > 0) {
             goldFlash = Math.max(0, goldFlash - 0.04);
             dom.goldBox.classList.add('flash');

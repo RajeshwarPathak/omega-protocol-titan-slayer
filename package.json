@@ -1,13 +1,13 @@
 {
   "name": "omega-protocol-titan-slayer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "OMEGA PROTOCOL: TITAN SLAYER - WebGL2 3D tactical mech arena shooter by Raj Pathak",
   "author": "Raj Pathak",
   "main": "electron-main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win portable",
-    "build:linux": "electron-builder --linux AppImage deb"
+    "build:win": "electron-builder --win portable --publish never",
+    "build:linux": "electron-builder --linux AppImage deb --publish never"
   },
   "build": {
     "appId": "com.rajpathak.omegaprotocol",
