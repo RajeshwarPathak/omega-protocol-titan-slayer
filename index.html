@@ -562,8 +562,10 @@
     .joy-zone {
         position: fixed;
         bottom: max(30px, env(safe-area-inset-bottom) + 18px);
-        width: 118px; height: 118px;
-        margin-left: -59px; margin-top: -59px;
+        width: calc(118px * var(--btn-scale, var(--ctrl-scale, 1)));
+        height: calc(118px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-left: calc(-59px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-top: calc(-59px * var(--btn-scale, var(--ctrl-scale, 1)));
         border-radius: 50%;
         background: rgba(8, 20, 38, 0.34);
         border: 2px solid rgba(34, 230, 255, 0.34);
@@ -605,10 +607,12 @@
     #mcpe-dpad {
         display: none;
         position: fixed;
-        left: max(18px, env(safe-area-inset-left) + 12px);
-        bottom: max(20px, env(safe-area-inset-bottom) + 14px);
-        width: calc(156px * var(--ctrl-scale, 1));
-        height: calc(156px * var(--ctrl-scale, 1));
+        left: max(96px, env(safe-area-inset-left) + 90px);
+        top: calc(100% - max(98px, env(safe-area-inset-bottom) + 92px));
+        width: calc(156px * var(--btn-scale, var(--ctrl-scale, 1)));
+        height: calc(156px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-left: calc(-78px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-top: calc(-78px * var(--btn-scale, var(--ctrl-scale, 1)));
         grid-template-columns: 1fr 1fr 1fr;
         grid-template-rows: 1fr 1fr 1fr;
         gap: 4px;
@@ -714,6 +718,80 @@
         border-color: #d6ffe9;
         box-shadow: 0 0 14px rgba(47, 255, 138, 0.65);
     }
+
+    /* Individual draggable touch controls (for custom PUBG/CoDM-style HUD Editor!) */
+    .touch-act-btn {
+        position: fixed;
+        width: calc(62px * var(--btn-scale, var(--ctrl-scale, 1)));
+        height: calc(62px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-left: calc(-31px * var(--btn-scale, var(--ctrl-scale, 1)));
+        margin-top: calc(-31px * var(--btn-scale, var(--ctrl-scale, 1)));
+        border-radius: 50%;
+        font-family: var(--font-mono); font-size: calc(10.5px * var(--btn-scale, var(--ctrl-scale, 1))); font-weight: 900;
+        letter-spacing: 0.06em;
+        color: #9dc7ea;
+        background: rgba(8, 18, 34, 0.8);
+        border: 2px solid rgba(110, 175, 230, 0.4);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+        touch-action: none;
+        display: flex; align-items: center; justify-content: center;
+        pointer-events: auto;
+        z-index: 20;
+        transition: transform 0.08s;
+    }
+    #touch-dash { left: calc(100% - max(49px, env(safe-area-inset-right) + 45px)); top: calc(100% - max(195px, env(safe-area-inset-bottom) + 185px)); }
+    #touch-spec { left: calc(100% - max(49px, env(safe-area-inset-right) + 45px)); top: calc(100% - max(268px, env(safe-area-inset-bottom) + 258px)); }
+    #touch-nova { left: calc(100% - max(49px, env(safe-area-inset-right) + 45px)); top: calc(100% - max(341px, env(safe-area-inset-bottom) + 331px)); }
+
+    /* Custom HUD Layout Edit Mode */
+    body.editing-hud #touch-controls { display: block !important; z-index: 42; pointer-events: none; }
+    body.editing-hud #touch-move-pad,
+    body.editing-hud #touch-aim-pad { display: none !important; }
+    body.editing-hud .hud-editable {
+        display: flex !important;
+        pointer-events: auto !important;
+        opacity: 0.95 !important;
+        outline: 2px dashed rgba(34, 230, 255, 0.72);
+        outline-offset: 4px;
+        cursor: grab;
+        z-index: 44;
+    }
+    body.editing-hud #mcpe-dpad.hud-editable { display: grid !important; }
+    body.editing-hud .hud-editable.selected {
+        outline: 2.5px solid #ffd83d;
+        box-shadow: 0 0 26px rgba(255, 216, 61, 0.65);
+        cursor: grabbing;
+    }
+    #hud-editor-bar {
+        display: none;
+        position: fixed; top: max(12px, env(safe-area-inset-top) + 8px); left: 50%;
+        transform: translateX(-50%);
+        width: min(440px, 94vw);
+        padding: 10px 14px;
+        background: rgba(6, 14, 28, 0.94);
+        border: 1.5px solid rgba(255, 216, 61, 0.7);
+        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.7);
+        pointer-events: auto;
+        z-index: 50;
+        font-family: var(--font-mono);
+    }
+    body.editing-hud #hud-editor-bar { display: block; }
+    .hed-title {
+        display: flex; justify-content: space-between; align-items: center;
+        font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #ffd83d;
+        margin-bottom: 8px;
+    }
+    .hed-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+    #hud-editor-grid {
+        display: none;
+        position: fixed; inset: 0;
+        background: rgba(2, 8, 18, 0.58);
+        background-image: linear-gradient(rgba(34, 230, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(34, 230, 255, 0.08) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 40;
+    }
+    body.editing-hud #hud-editor-grid { display: block; }
 
     /* Ergonomic thumb-arc action buttons (big 62px hit targets!) */
     #touch-actions {
@@ -1119,9 +1197,9 @@
     <div id="touch-controls">
         <div id="touch-move-pad" class="joy-pad"></div>
         <div id="touch-aim-pad" class="joy-pad"></div>
-        <div id="touch-move" class="joy-zone"><span class="joy-lbl">MOVE</span><div id="touch-move-knob" class="joy-knob"></div></div>
-        <div id="touch-aim" class="joy-zone"><span class="joy-lbl">AIM</span><div id="touch-aim-knob" class="joy-knob"></div></div>
-        <div id="mcpe-dpad">
+        <div id="touch-move" class="joy-zone hud-editable" data-ctrl="move" data-label="MOVE JOYSTICK"><span class="joy-lbl">MOVE</span><div id="touch-move-knob" class="joy-knob"></div></div>
+        <div id="touch-aim" class="joy-zone hud-editable" data-ctrl="aim" data-label="AIM JOYSTICK"><span class="joy-lbl">AIM</span><div id="touch-aim-knob" class="joy-knob"></div></div>
+        <div id="mcpe-dpad" class="hud-editable" data-ctrl="dpad" data-label="MCPE D-PAD">
             <div class="dpad-empty"></div>
             <button id="dpad-up" class="dpad-btn" data-dir="up">▲</button>
             <div class="dpad-empty"></div>
@@ -1132,10 +1210,19 @@
             <button id="dpad-down" class="dpad-btn" data-dir="down">▼</button>
             <div class="dpad-empty"></div>
         </div>
-        <div id="touch-actions">
-            <button id="touch-nova" class="touch-act-btn">NOVA</button>
-            <button id="touch-spec" class="touch-act-btn">SPEC</button>
-            <button id="touch-dash" class="touch-act-btn">DASH</button>
+        <button id="touch-nova" class="touch-act-btn hud-editable" data-ctrl="nova" data-label="NOVA BUTTON">NOVA</button>
+        <button id="touch-spec" class="touch-act-btn hud-editable" data-ctrl="spec" data-label="SPEC BUTTON">SPEC</button>
+        <button id="touch-dash" class="touch-act-btn hud-editable" data-ctrl="dash" data-label="DASH BUTTON">DASH</button>
+    </div>
+    <div id="hud-editor-grid"></div>
+    <div id="hud-editor-bar">
+        <div class="hed-title"><span>DRAG CONTROLS TO MOVE</span><span id="hed-selected">TAP A CONTROL</span></div>
+        <div class="slider-row"><span>SIZE</span><input id="hed-size" type="range" min="0.55" max="1.8" step="0.05" value="1.0" /><span id="hed-size-val">100%</span></div>
+        <div class="slider-row"><span>OPACITY</span><input id="hed-opacity" type="range" min="0.25" max="1.0" step="0.05" value="0.9" /><span id="hed-opacity-val">90%</span></div>
+        <div id="hed-sens-row" class="slider-row hidden"><span>SENSITIVITY</span><input id="hed-sens" type="range" min="0.4" max="2.5" step="0.05" value="1.0" /><span id="hed-sens-val">1.00×</span></div>
+        <div class="hed-actions">
+            <button id="hed-reset-btn" class="sec-btn" style="margin:0; padding:6px 14px; font-size:11px;">RESET ALL</button>
+            <button id="hed-done-btn" class="cta-btn" style="margin:0; padding:7px 22px; font-size:12px;">SAVE &amp; EXIT</button>
         </div>
     </div>
     <div id="active-stats"></div>
@@ -1256,6 +1343,7 @@
                     <button id="layout-joy-btn" class="diff-btn active">JOYSTICK</button>
                     <button id="layout-mcpe-btn" class="diff-btn">D-PAD (MCPE)</button>
                     <button id="swap-hands-btn" class="diff-btn">SWAP HANDS</button>
+                    <button id="open-hud-editor-btn" class="diff-btn" style="border-color:#ffd83d; color:#ffd83d;">✎ EDIT LAYOUT</button>
                 </div>
             </div>
             <div class="ctrl-section">
@@ -1329,10 +1417,10 @@
     </div>
 </div>
 
-<script src="audio.js?v=23"></script>
-<script src="engine.js?v=23"></script>
-<script src="cloud.js?v=23"></script>
-<script src="game.js?v=23"></script>
+<script src="audio.js?v=25"></script>
+<script src="engine.js?v=25"></script>
+<script src="cloud.js?v=25"></script>
+<script src="game.js?v=25"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

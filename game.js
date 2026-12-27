@@ -200,6 +200,19 @@
         bindGrid: document.getElementById('bind-grid'),
         ctrlResetBtn: document.getElementById('ctrl-reset-btn'),
         ctrlCloseBtn: document.getElementById('ctrl-close-btn'),
+        openHudEditorBtn: document.getElementById('open-hud-editor-btn'),
+        hudEditorBar: document.getElementById('hud-editor-bar'),
+        hedSelected: document.getElementById('hed-selected'),
+        hedSize: document.getElementById('hed-size'),
+        hedSizeVal: document.getElementById('hed-size-val'),
+        hedOpacity: document.getElementById('hed-opacity'),
+        hedOpacityVal: document.getElementById('hed-opacity-val'),
+        hedSensRow: document.getElementById('hed-sens-row'),
+        hedSens: document.getElementById('hed-sens'),
+        hedSensVal: document.getElementById('hed-sens-val'),
+        hedResetBtn: document.getElementById('hed-reset-btn'),
+        hedDoneBtn: document.getElementById('hed-done-btn'),
+        hudEditables: document.querySelectorAll('.hud-editable'),
         dpadBtns: document.querySelectorAll('#mcpe-dpad .dpad-btn'),
         worldOverlay: document.getElementById('world-overlay'),
         reticle: document.getElementById('reticle'),
@@ -921,15 +934,14 @@
 
     function bindTouchControls() {
         const maxR = 46;
-        const resetZonePos = (el, isLeft) => {
+        const resetZonePos = (el) => {
             el.classList.remove('active');
-            el.style.left = '';
-            el.style.top = '';
+            applyHudLayout();
         };
 
         // Full left-half floating Move joystick — thumb never misses!
         dom.touchMovePad.addEventListener('touchstart', e => {
-            if (state !== 'playing') return;
+            if (state !== 'playing' || editingHud) return;
             e.preventDefault();
             audio.init();
             enableTouchUI();
@@ -970,7 +982,7 @@
 
         // Full right-half floating 360° Aim joystick — stays locked where you last aimed!
         dom.touchAimPad.addEventListener('touchstart', e => {
-            if (state !== 'playing') return;
+            if (state !== 'playing' || editingHud) return;
             e.preventDefault();
             audio.init();
             enableTouchUI();
@@ -1009,14 +1021,15 @@
         dom.touchAimPad.addEventListener('touchend', endAim);
         dom.touchAimPad.addEventListener('touchcancel', endAim);
 
-        dom.touchDash.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerDash(); }, { passive: false });
-        dom.touchSpec.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerSpecial(); }, { passive: false });
-        dom.touchNova.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerNova(); }, { passive: false });
+        dom.touchDash.addEventListener('touchstart', e => { if (editingHud) return; e.preventDefault(); e.stopPropagation(); audio.init(); triggerDash(); }, { passive: false });
+        dom.touchSpec.addEventListener('touchstart', e => { if (editingHud) return; e.preventDefault(); e.stopPropagation(); audio.init(); triggerSpecial(); }, { passive: false });
+        dom.touchNova.addEventListener('touchstart', e => { if (editingHud) return; e.preventDefault(); e.stopPropagation(); audio.init(); triggerNova(); }, { passive: false });
 
         // Bind Minecraft PE Style D-Pad (multi-touch press & slide friendly!)
         dom.dpadBtns.forEach(btn => {
             const dir = btn.dataset.dir;
             btn.addEventListener('touchstart', e => {
+                if (editingHud) return;
                 e.preventDefault(); e.stopPropagation(); audio.init(); enableTouchUI();
                 if (dir === 'dash') { triggerDash(); btn.classList.add('pressed'); return; }
                 dpadState[dir] = true;
@@ -1779,6 +1792,7 @@
             return;
         }
         if (e.code === 'Escape') {
+            if (editingHud) { closeHudEditor(); return; }
             if (!dom.controlsOverlay.classList.contains('hidden')) { dom.controlsOverlay.classList.add('hidden'); return; }
             if (!dom.accountOverlay.classList.contains('hidden')) { dom.accountOverlay.classList.add('hidden'); return; }
             if (!dom.lbOverlay.classList.contains('hidden')) { dom.lbOverlay.classList.add('hidden'); return; }
@@ -1946,6 +1960,146 @@
     dom.slMoveSens.addEventListener('input', () => { moveSens = Number(dom.slMoveSens.value); localStorage.setItem('omega_move_sens', String(moveSens)); dom.valMoveSens.textContent = `${moveSens.toFixed(2)}×`; });
     dom.slAimSens.addEventListener('input', () => { aimSens = Number(dom.slAimSens.value); localStorage.setItem('omega_aim_sens', String(aimSens)); dom.valAimSens.textContent = `${aimSens.toFixed(2)}×`; });
     dom.slCtrlScale.addEventListener('input', () => { ctrlScale = Number(dom.slCtrlScale.value); localStorage.setItem('omega_ctrl_scale', String(ctrlScale)); document.documentElement.style.setProperty('--ctrl-scale', String(ctrlScale)); dom.valCtrlScale.textContent = `${Math.round(ctrlScale * 100)}%`; });
+    // Per-control custom HUD layout (drag position, size, opacity & joystick sensitivity — saved in localStorage!)
+    const HUD_DEFAULTS = {
+        move: { x: null, y: null, scale: 1.0, opacity: 0.72 },
+        aim:  { x: null, y: null, scale: 1.0, opacity: 0.72 },
+        dpad: { x: null, y: null, scale: 1.0, opacity: 0.85 },
+        dash: { x: null, y: null, scale: 1.0, opacity: 0.92 },
+        spec: { x: null, y: null, scale: 1.0, opacity: 0.92 },
+        nova: { x: null, y: null, scale: 1.0, opacity: 0.92 },
+    };
+    let hudLayout = JSON.parse(JSON.stringify(HUD_DEFAULTS));
+    try {
+        const savedHL = JSON.parse(localStorage.getItem('omega_hud_layout_v1') || '{}');
+        Object.keys(HUD_DEFAULTS).forEach(id => {
+            if (savedHL[id]) hudLayout[id] = { ...HUD_DEFAULTS[id], ...savedHL[id] };
+        });
+    } catch (_) {}
+    let editingHud = false;
+    let selectedHudId = 'move';
+    let dragInfo = null;
+
+    function applyHudLayout() {
+        dom.hudEditables.forEach(el => {
+            const id = el.dataset.ctrl;
+            const cfg = hudLayout[id];
+            if (!cfg) return;
+            if (cfg.x !== null && cfg.y !== null) {
+                el.style.left = `${cfg.x}%`;
+                el.style.top = `${cfg.y}%`;
+                el.style.right = 'auto';
+                el.style.bottom = 'auto';
+            } else {
+                el.style.left = '';
+                el.style.top = '';
+                el.style.right = '';
+                el.style.bottom = '';
+            }
+            el.style.setProperty('--btn-scale', String(cfg.scale));
+            el.style.opacity = String(cfg.opacity);
+            el.classList.toggle('selected', editingHud && id === selectedHudId);
+        });
+    }
+
+    function saveHudLayout() {
+        localStorage.setItem('omega_hud_layout_v1', JSON.stringify(hudLayout));
+    }
+
+    function selectHudControl(id) {
+        selectedHudId = id;
+        const el = [...dom.hudEditables].find(n => n.dataset.ctrl === id);
+        const cfg = hudLayout[id];
+        if (!cfg) return;
+        dom.hedSelected.textContent = el ? el.dataset.label : id.toUpperCase();
+        dom.hedSize.value = String(cfg.scale);
+        dom.hedSizeVal.textContent = `${Math.round(cfg.scale * 100)}%`;
+        dom.hedOpacity.value = String(cfg.opacity);
+        dom.hedOpacityVal.textContent = `${Math.round(cfg.opacity * 100)}%`;
+        const isJoy = (id === 'move' || id === 'aim');
+        dom.hedSensRow.classList.toggle('hidden', !isJoy);
+        if (isJoy) {
+            const s = id === 'move' ? moveSens : aimSens;
+            dom.hedSens.value = String(s);
+            dom.hedSensVal.textContent = `${s.toFixed(2)}×`;
+        }
+        applyHudLayout();
+    }
+
+    function openHudEditor() {
+        editingHud = true;
+        document.body.classList.add('editing-hud');
+        dom.controlsOverlay.classList.add('hidden');
+        dom.pauseOverlay.classList.add('hidden');
+        selectHudControl('move');
+    }
+
+    function closeHudEditor() {
+        editingHud = false;
+        dragInfo = null;
+        document.body.classList.remove('editing-hud');
+        saveHudLayout();
+        applyHudLayout();
+        dom.pauseOverlay.classList.remove('hidden');
+    }
+
+    function bindHudEditorDrag() {
+        dom.hudEditables.forEach(el => {
+            const id = el.dataset.ctrl;
+            const startDrag = (clientX, clientY, e) => {
+                if (!editingHud) return;
+                e.preventDefault(); e.stopPropagation();
+                selectHudControl(id);
+                const rect = el.getBoundingClientRect();
+                const cx = rect.left + rect.width * 0.5;
+                const cy = rect.top + rect.height * 0.5;
+                dragInfo = { id, el, dx: cx - clientX, dy: cy - clientY };
+            };
+            el.addEventListener('pointerdown', e => startDrag(e.clientX, e.clientY, e));
+        });
+        window.addEventListener('pointermove', e => {
+            if (!editingHud || !dragInfo) return;
+            e.preventDefault();
+            const nx = Math.max(6, Math.min(94, ((e.clientX + dragInfo.dx) / window.innerWidth) * 100));
+            const ny = Math.max(12, Math.min(92, ((e.clientY + dragInfo.dy) / window.innerHeight) * 100));
+            hudLayout[dragInfo.id].x = Number(nx.toFixed(2));
+            hudLayout[dragInfo.id].y = Number(ny.toFixed(2));
+            applyHudLayout();
+        });
+        window.addEventListener('pointerup', () => {
+            if (dragInfo) { saveHudLayout(); dragInfo = null; }
+        });
+    }
+    bindHudEditorDrag();
+
+    dom.openHudEditorBtn.addEventListener('click', openHudEditor);
+    dom.hedDoneBtn.addEventListener('click', closeHudEditor);
+    dom.hedSize.addEventListener('input', () => {
+        hudLayout[selectedHudId].scale = Number(dom.hedSize.value);
+        dom.hedSizeVal.textContent = `${Math.round(hudLayout[selectedHudId].scale * 100)}%`;
+        applyHudLayout();
+        saveHudLayout();
+    });
+    dom.hedOpacity.addEventListener('input', () => {
+        hudLayout[selectedHudId].opacity = Number(dom.hedOpacity.value);
+        dom.hedOpacityVal.textContent = `${Math.round(hudLayout[selectedHudId].opacity * 100)}%`;
+        applyHudLayout();
+        saveHudLayout();
+    });
+    dom.hedSens.addEventListener('input', () => {
+        const v = Number(dom.hedSens.value);
+        if (selectedHudId === 'move') { moveSens = v; localStorage.setItem('omega_move_sens', String(v)); }
+        else if (selectedHudId === 'aim') { aimSens = v; localStorage.setItem('omega_aim_sens', String(v)); }
+        dom.hedSensVal.textContent = `${v.toFixed(2)}×`;
+        syncComfortUI();
+    });
+    dom.hedResetBtn.addEventListener('click', () => {
+        hudLayout = JSON.parse(JSON.stringify(HUD_DEFAULTS));
+        localStorage.removeItem('omega_hud_layout_v1');
+        selectHudControl(selectedHudId);
+    });
+    applyHudLayout();
+
     dom.ctrlResetBtn.addEventListener('click', () => {
         binds = { ...DEFAULT_BINDS };
         moveSens = 1.0; aimSens = 1.0; ctrlScale = 1.0; touchLayout = 'joystick'; swapHands = false;
