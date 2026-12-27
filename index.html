@@ -329,6 +329,49 @@
         transform: scale(1.1);
         box-shadow: 0 0 18px rgba(255, 216, 61, 0.85);
     }
+    #key-box {
+        display: inline-flex; align-items: center; gap: 5px;
+        margin-top: 5px; margin-left: 6px;
+        padding: 4px 10px;
+        background: rgba(8, 22, 34, 0.86);
+        border: 1px solid rgba(34, 230, 255, 0.55);
+        font-family: var(--font-mono);
+        font-size: 13px; font-weight: 800; letter-spacing: 0.08em;
+        color: #6af2ff;
+        text-shadow: 0 0 10px rgba(34, 230, 255, 0.65);
+    }
+    .daily-card {
+        display: flex; flex-direction: column; gap: 6px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        background: rgba(8, 16, 30, 0.9);
+        border: 1px solid rgba(88, 195, 255, 0.3);
+        text-align: left;
+    }
+    .daily-card.done { border-color: rgba(255, 216, 61, 0.72); box-shadow: inset 0 0 16px rgba(255, 216, 61, 0.12); }
+    .daily-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 800; }
+    .daily-prog-track { width: 100%; height: 7px; background: rgba(12, 22, 38, 0.95); border: 1px solid rgba(255,255,255,0.12); overflow: hidden; }
+    .daily-prog-fill { height: 100%; background: linear-gradient(90deg, #00a8ff, #2fff8a); }
+    .daily-claim-btn {
+        align-self: flex-end;
+        padding: 5px 14px;
+        font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+        color: #0b0900; background: linear-gradient(90deg, #ffbe1a, #fff070);
+        border: none; cursor: pointer;
+    }
+    .daily-claim-btn:disabled { opacity: 0.48; cursor: default; background: rgba(30, 48, 70, 0.8); color: #9dc7ea; }
+    .revive-btn {
+        margin-top: 10px;
+        padding: 12px 32px;
+        font-family: var(--font-display); font-size: 15px; font-weight: 900; letter-spacing: 0.18em;
+        color: #04101d;
+        background: linear-gradient(90deg, #22e6ff, #ffd83d);
+        border: none;
+        clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+        cursor: pointer;
+        box-shadow: 0 0 26px rgba(34, 230, 255, 0.65);
+    }
+    .revive-btn:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; background: #26344a; color: #92adc7; }
     .coin-dot {
         display: inline-block;
         width: 11px; height: 11px;
@@ -1176,13 +1219,17 @@
             <div id="score-text">0000000</div>
             <div id="best-text">BEST 0000000</div>
         </div>
-        <div id="gold-box"><span class="coin-dot"></span><span id="gold-text">0</span><span>G</span></div>
+        <div style="display:flex; justify-content:flex-end; align-items:center;">
+            <div id="gold-box"><span class="coin-dot"></span><span id="gold-text">0</span><span>G</span></div>
+            <div id="key-box"><span>🔑</span><span id="key-text">1</span></div>
+        </div>
         <div id="combo-wrap">
             <div id="combo-mult">×2</div>
             <div id="combo-track"><div id="combo-bar"></div></div>
         </div>
         <div class="quick-toggles">
             <button id="shop-btn" class="toggle-btn">SHOP [B]</button>
+            <button id="daily-btn" class="toggle-btn">DAILY KEYS</button>
             <button id="autofire-btn" class="toggle-btn on">AUTO-FIRE ON [F]</button>
             <button id="automove-btn" class="toggle-btn">AUTO-MOVE OFF [G]</button>
             <button id="mute-btn" class="toggle-btn">AUDIO ON [M]</button>
@@ -1255,6 +1302,7 @@
     </div>
     <div class="cloud-pill-row">
         <button id="title-account-btn" class="diff-btn">SIGN IN / ACCOUNT</button>
+        <button id="title-daily-btn" class="diff-btn">DAILY KEYS</button>
         <button id="title-lb-btn" class="diff-btn">GLOBAL RANK</button>
     </div>
     <div id="title-cloud-status" class="cloud-status">GUEST MODE • SIGN IN TO SAVE &amp; RANK</div>
@@ -1323,7 +1371,10 @@
             <div><div class="go-stat-lbl">MAX COMBO</div><div id="go-combo" class="go-stat-val" style="color:var(--cyan)">×1</div></div>
         </div>
         <div style="display:flex; flex-direction:column; align-items:center; margin-top:14px;">
-            <button id="reboot-btn" class="cta-btn" style="margin-top:0">REBOOT [R]</button>
+            <button id="revive-btn" class="revive-btn">🔑 CONTINUE (1 KEY)</button>
+            <div id="revive-info" class="cloud-status" style="margin:6px 0 8px;"></div>
+            <button id="reboot-btn" class="cta-btn" style="margin-top:4px">REBOOT [R]</button>
+            <button id="go-daily-btn" class="sec-btn">DAILY OBJECTIVES (EARN KEYS)</button>
             <button id="go-lb-btn" class="sec-btn">GLOBAL RANK</button>
             <button id="menu-btn-go" class="sec-btn">MAIN MENU</button>
         </div>
@@ -1368,6 +1419,19 @@
             <button id="ctrl-reset-btn" class="sec-btn" style="margin-top:0;">RESET DEFAULTS</button>
             <button id="ctrl-close-btn" class="cta-btn" style="margin-top:0; padding:10px 30px; font-size:14px;">DONE</button>
         </div>
+    </div>
+</div>
+
+<!-- Daily Objectives & Revive Keys Modal -->
+<div id="daily-overlay" class="overlay hidden">
+    <div class="panel go-box" style="border-color:rgba(255,216,61,0.55); max-width:460px; width:92vw; padding:22px 22px 18px;">
+        <div class="go-title" style="color:var(--amber); font-size:26px; text-shadow:0 0 22px rgba(255,216,61,0.6);">DAILY OBJECTIVES</div>
+        <div id="daily-keys-sub" class="upg-sub" style="margin:6px 0 14px; color:#6af2ff;">🔑 1 REVIVE KEY OWNED</div>
+        <div id="daily-list"></div>
+        <div style="font-family:var(--font-mono); font-size:10px; color:#8eb4d6; margin-top:8px;">
+            Continue cost increases each time used in a run: 1 → 2 → 3 → 4 Keys.
+        </div>
+        <button id="daily-close-btn" class="cta-btn" style="margin-top:14px; padding:10px 34px; font-size:14px;">CLOSE</button>
     </div>
 </div>
 
@@ -1417,10 +1481,10 @@
     </div>
 </div>
 
-<script src="audio.js?v=25"></script>
-<script src="engine.js?v=25"></script>
-<script src="cloud.js?v=25"></script>
-<script src="game.js?v=25"></script>
+<script src="audio.js?v=26"></script>
+<script src="engine.js?v=26"></script>
+<script src="cloud.js?v=26"></script>
+<script src="game.js?v=26"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

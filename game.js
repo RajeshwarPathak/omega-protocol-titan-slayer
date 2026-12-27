@@ -149,6 +149,16 @@
         bestText: document.getElementById('best-text'),
         goldText: document.getElementById('gold-text'),
         goldBox: document.getElementById('gold-box'),
+        keyText: document.getElementById('key-text'),
+        dailyBtn: document.getElementById('daily-btn'),
+        titleDailyBtn: document.getElementById('title-daily-btn'),
+        goDailyBtn: document.getElementById('go-daily-btn'),
+        dailyOverlay: document.getElementById('daily-overlay'),
+        dailyKeysSub: document.getElementById('daily-keys-sub'),
+        dailyList: document.getElementById('daily-list'),
+        dailyCloseBtn: document.getElementById('daily-close-btn'),
+        reviveBtn: document.getElementById('revive-btn'),
+        reviveInfo: document.getElementById('revive-info'),
         shopBtn: document.getElementById('shop-btn'),
         shopOverlay: document.getElementById('shop-overlay'),
         shopGoldText: document.getElementById('shop-gold-text'),
@@ -270,6 +280,128 @@
     let bestScore = Number(localStorage.getItem('omega_protocol_best') || 0);
     let bestWave = Number(localStorage.getItem('omega_best_wave') || 1);
     let totalKills = Number(localStorage.getItem('omega_total_kills') || 0);
+
+    // Revive Keys (escalating continue cost per run: 1, 2, 3, 4...) & Daily Objectives
+    let reviveKeys = Number(localStorage.getItem('omega_revive_keys'));
+    if (Number.isNaN(reviveKeys) || localStorage.getItem('omega_revive_keys') === null) {
+        reviveKeys = 1; // 1 starter key
+        localStorage.setItem('omega_revive_keys', '1');
+    }
+    let revivesUsedThisRun = 0;
+
+    function getTodayKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const DAILY_DEFS = [
+        { id: 'd_kills', title: 'SLAY 15 HOSTILES', target: 15, reward: 1, field: 'kills' },
+        { id: 'd_wave',  title: 'REACH WAVE 3',     target: 3,  reward: 1, field: 'wave' },
+        { id: 'd_gold',  title: 'COLLECT 150 GOLD', target: 150, reward: 2, field: 'gold' },
+    ];
+    let dailyState = { date: getTodayKey(), kills: 0, wave: 1, gold: 0, claimed: {} };
+    function loadDailyState() {
+        const today = getTodayKey();
+        try {
+            const raw = JSON.parse(localStorage.getItem('omega_daily_v1') || 'null');
+            if (raw && raw.date === today) dailyState = raw;
+            else dailyState = { date: today, kills: 0, wave: 1, gold: 0, claimed: {} };
+        } catch (_) {
+            dailyState = { date: today, kills: 0, wave: 1, gold: 0, claimed: {} };
+        }
+        localStorage.setItem('omega_daily_v1', JSON.stringify(dailyState));
+    }
+    function saveDailyState() {
+        localStorage.setItem('omega_daily_v1', JSON.stringify(dailyState));
+    }
+    function saveKeys() {
+        localStorage.setItem('omega_revive_keys', String(Math.max(0, reviveKeys)));
+    }
+    function hasClaimableDaily() {
+        return DAILY_DEFS.some(d => !dailyState.claimed[d.id] && (dailyState[d.field] || 0) >= d.target);
+    }
+    function renderDailyModal() {
+        dom.dailyKeysSub.textContent = `🔑 ${reviveKeys} REVIVE KEY${reviveKeys === 1 ? '' : 'S'} OWNED`;
+        dom.dailyList.innerHTML = '';
+        DAILY_DEFS.forEach(def => {
+            const val = Math.min(def.target, dailyState[def.field] || 0);
+            const pct = Math.max(0, Math.min(100, (val / def.target) * 100));
+            const done = val >= def.target;
+            const claimed = !!dailyState.claimed[def.id];
+            const card = document.createElement('div');
+            card.className = 'daily-card' + (done && !claimed ? ' done' : '');
+            card.innerHTML = `
+                <div class="daily-top">
+                    <span>${def.title}</span>
+                    <span style="color:#ffd83d">+${def.reward} 🔑</span>
+                </div>
+                <div class="daily-prog-track"><div class="daily-prog-fill" style="width:${pct}%"></div></div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-family:var(--font-mono); font-size:11px; color:#9dc7ea;">${val} / ${def.target}</span>
+                    <button class="daily-claim-btn" ${(!done || claimed) ? 'disabled' : ''}>${claimed ? 'CLAIMED ✓' : (done ? `CLAIM +${def.reward} KEY` : 'IN PROGRESS')}</button>
+                </div>
+            `;
+            const btn = card.querySelector('.daily-claim-btn');
+            if (done && !claimed) {
+                btn.addEventListener('click', () => {
+                    dailyState.claimed[def.id] = true;
+                    reviveKeys += def.reward;
+                    saveDailyState();
+                    saveKeys();
+                    audio.upgrade();
+                    renderDailyModal();
+                    updateHUD();
+                    if (state === 'gameover') refreshReviveUI();
+                });
+            }
+            dom.dailyList.appendChild(card);
+        });
+    }
+    function refreshReviveUI() {
+        const needed = revivesUsedThisRun + 1;
+        if (isGodMode()) {
+            dom.reviveBtn.classList.add('hidden');
+            dom.reviveInfo.textContent = '';
+            return;
+        }
+        dom.reviveBtn.classList.remove('hidden');
+        dom.reviveBtn.textContent = `🔑 CONTINUE (${needed} KEY${needed === 1 ? '' : 'S'})`;
+        dom.reviveBtn.disabled = reviveKeys < needed;
+        dom.reviveInfo.textContent = `YOU HAVE ${reviveKeys} KEY${reviveKeys === 1 ? '' : 'S'} • USED THIS RUN: ${revivesUsedThisRun}×`;
+    }
+    function revivePlayer() {
+        if (state !== 'gameover' || isGodMode()) return;
+        const needed = revivesUsedThisRun + 1;
+        if (reviveKeys < needed) return;
+        reviveKeys -= needed;
+        revivesUsedThisRun++;
+        saveKeys();
+
+        // Restore full health/shield, clear enemy bullets & grant brief invulnerability!
+        player.hp = player.maxHp;
+        player.shield = player.maxShield;
+        player.invulnTimer = 3.2;
+        player.hitFlash = 0;
+        bullets = bullets.filter(b => !b.isEnemy);
+        mortars = [];
+        telegraphs = [];
+        engine.damageFlash = 0;
+        engine.novaFlash = 0.85;
+        audio.nova();
+        spawnShockRing(player.x, player.z, [0.15, 0.95, 1.0], 14, 24, 0.55);
+        spawnBurst(player.x, player.y + 0.6, player.z, [1.0, 0.85, 0.2], 32, 12, 0.24);
+        spawnPopup(player.x, 2.2, player.z, 'REVIVED!', '#ffd83d', 1.3);
+
+        dom.gameoverOverlay.classList.add('hidden');
+        state = 'playing';
+        if (!isTouchDevice) {
+            document.body.classList.add('playing-cursor');
+            dom.reticle.classList.remove('hidden');
+        }
+        audio.setIntensity(enemies.some(e => e.kind === 'titan') ? 2 : 1);
+        updateHUD();
+    }
+    loadDailyState();
+
     let authMode = 'signin';
     let globalTime = 0;
 
@@ -1194,6 +1326,8 @@
         kills++;
         totalKills++;
         localStorage.setItem('omega_total_kills', String(totalKills));
+        dailyState.kills = (dailyState.kills || 0) + 1;
+        saveDailyState();
         combo = Math.min(8, combo + 1);
         comboTimer = 3.6;
         if (combo > maxCombo) maxCombo = combo;
@@ -1291,6 +1425,10 @@
 
     function startWave(w) {
         waveNum = w;
+        if (!isGodMode() && w > (dailyState.wave || 1)) {
+            dailyState.wave = w;
+            saveDailyState();
+        }
         // Expand arena by +1 unit radius per wave (stops automatically at MAX_ARENA_R so it never gets too huge!)
         const targetR = Math.min(MAX_ARENA_R, BASE_ARENA_R + (w - 1) * 1.0);
         const expanded = targetR > ARENA_R + 0.05;
@@ -1349,6 +1487,7 @@
         goldFlash = 0;
         shopLevels = {};
         kills = 0;
+        revivesUsedThisRun = 0;
         combo = 1;
         comboTimer = 0;
         maxCombo = 1;
@@ -1457,6 +1596,7 @@
         dom.goKills.textContent = String(kills);
         dom.goCombo.textContent = `×${maxCombo}`;
         dom.goBadge.classList.toggle('hidden', isGodMode() || score < bestScore || score === 0);
+        refreshReviveUI();
         if (!isGodMode()) {
             if (waveNum > bestWave) {
                 bestWave = waveNum;
@@ -1793,6 +1933,7 @@
         }
         if (e.code === 'Escape') {
             if (editingHud) { closeHudEditor(); return; }
+            if (!dom.dailyOverlay.classList.contains('hidden')) { dom.dailyOverlay.classList.add('hidden'); return; }
             if (!dom.controlsOverlay.classList.contains('hidden')) { dom.controlsOverlay.classList.add('hidden'); return; }
             if (!dom.accountOverlay.classList.contains('hidden')) { dom.accountOverlay.classList.add('hidden'); return; }
             if (!dom.lbOverlay.classList.contains('hidden')) { dom.lbOverlay.classList.add('hidden'); return; }
@@ -2743,6 +2884,8 @@
                     const val = pk.value || 10;
                     gold += val;
                     goldFlash = 0.25;
+                    dailyState.gold = (dailyState.gold || 0) + val;
+                    saveDailyState();
                     spawnPopup(player.x, 1.9, player.z, `+${val}G`, '#ffd83d', 1.05);
                     spawnBurst(player.x, 0.9, player.z, [1.0, 0.85, 0.18], 6, 5, 0.13);
                 } else if (pk.kind === 'heal') {
@@ -2842,6 +2985,10 @@
         dom.scoreText.textContent = isGodMode() ? 'SANDBOX' : String(score).padStart(7, '0');
         dom.bestText.textContent = isGodMode() ? 'NO REWARDS • FUN ONLY' : `BEST ${String(bestScore).padStart(7, '0')}`;
         dom.goldText.textContent = isGodMode() ? '0' : formatNum(gold);
+        dom.keyText.textContent = String(reviveKeys);
+        const claimReady = hasClaimableDaily();
+        dom.dailyBtn.classList.toggle('can-buy', claimReady);
+        dom.titleDailyBtn.classList.toggle('active', claimReady);
         if (goldFlash > 0) {
             goldFlash = Math.max(0, goldFlash - 0.04);
             dom.goldBox.classList.add('flash');
@@ -3747,6 +3894,12 @@
     dom.lbRefreshBtn.addEventListener('click', openLeaderboardModal);
     dom.accountCloseBtn.addEventListener('click', () => dom.accountOverlay.classList.add('hidden'));
     dom.lbCloseBtn.addEventListener('click', () => dom.lbOverlay.classList.add('hidden'));
+    const openDaily = () => { renderDailyModal(); dom.dailyOverlay.classList.remove('hidden'); };
+    dom.dailyBtn.addEventListener('click', openDaily);
+    dom.titleDailyBtn.addEventListener('click', openDaily);
+    dom.goDailyBtn.addEventListener('click', openDaily);
+    dom.dailyCloseBtn.addEventListener('click', () => dom.dailyOverlay.classList.add('hidden'));
+    dom.reviveBtn.addEventListener('click', revivePlayer);
 
     dom.authTabIn.addEventListener('click', () => {
         authMode = 'signin';

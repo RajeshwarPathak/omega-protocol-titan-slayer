@@ -1,4 +1,4 @@
-const CACHE = 'omega-protocol-v25';
+const CACHE = 'omega-protocol-v26';
 const ASSETS = [
   './',
   './index.html',
