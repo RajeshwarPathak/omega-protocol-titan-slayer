@@ -601,6 +601,120 @@
         pointer-events: none;
     }
 
+    /* -------- Minecraft PE Style D-Pad -------- */
+    #mcpe-dpad {
+        display: none;
+        position: fixed;
+        left: max(18px, env(safe-area-inset-left) + 12px);
+        bottom: max(20px, env(safe-area-inset-bottom) + 14px);
+        width: calc(156px * var(--ctrl-scale, 1));
+        height: calc(156px * var(--ctrl-scale, 1));
+        grid-template-columns: 1fr 1fr 1fr;
+        grid-template-rows: 1fr 1fr 1fr;
+        gap: 4px;
+        pointer-events: auto;
+        touch-action: none;
+        z-index: 20;
+    }
+    body.touch-mode.in-game.layout-mcpe #mcpe-dpad { display: grid; }
+    body.touch-mode.in-game.layout-mcpe #touch-move,
+    body.touch-mode.in-game.layout-mcpe #touch-move-pad { display: none; }
+    body.swap-hands #mcpe-dpad { left: auto; right: max(18px, env(safe-area-inset-right) + 12px); }
+    body.swap-hands #touch-move { left: auto; right: max(84px, env(safe-area-inset-right) + 74px); }
+    body.swap-hands #touch-aim { left: max(84px, env(safe-area-inset-left) + 74px); right: auto; }
+    body.swap-hands #touch-move-pad { left: auto; right: 0; }
+    body.swap-hands #touch-aim-pad { left: 0; right: auto; }
+    body.swap-hands #touch-actions { right: auto; left: max(18px, env(safe-area-inset-left) + 14px); }
+
+    .dpad-btn {
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(18, 30, 50, 0.56);
+        border: 1.5px solid rgba(155, 215, 255, 0.42);
+        border-radius: 6px;
+        color: rgba(235, 248, 255, 0.92);
+        font-size: calc(20px * var(--ctrl-scale, 1));
+        font-weight: 900;
+        touch-action: none;
+        box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.08);
+    }
+    .dpad-btn.pressed {
+        background: rgba(34, 230, 255, 0.72);
+        color: #04101d;
+        border-color: #e6fcff;
+        box-shadow: 0 0 16px rgba(34, 230, 255, 0.7);
+    }
+    .dpad-empty { pointer-events: none; }
+    .dpad-center {
+        background: rgba(10, 22, 40, 0.42);
+        border-radius: 50%;
+        font-size: calc(10px * var(--ctrl-scale, 1));
+        font-family: var(--font-mono);
+        color: rgba(160, 220, 255, 0.8);
+    }
+
+    /* Control scale variable applied to buttons & joysticks */
+    .touch-act-btn {
+        width: calc(62px * var(--ctrl-scale, 1));
+        height: calc(62px * var(--ctrl-scale, 1));
+        border-radius: 50%;
+        font-family: var(--font-mono); font-size: calc(10.5px * var(--ctrl-scale, 1)); font-weight: 900;
+        letter-spacing: 0.06em;
+        color: #9dc7ea;
+        background: rgba(8, 18, 34, 0.8);
+        border: 2px solid rgba(110, 175, 230, 0.4);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+        touch-action: none;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 0.08s;
+    }
+
+    /* Controls & Sensitivity Modal */
+    .ctrl-grid {
+        width: min(460px, 90vw);
+        max-height: 58vh;
+        overflow-y: auto;
+        text-align: left;
+        margin-top: 12px;
+        padding-right: 4px;
+    }
+    .ctrl-section {
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        background: rgba(6, 14, 26, 0.78);
+        border: 1px solid rgba(88, 195, 255, 0.22);
+    }
+    .ctrl-sec-title {
+        font-family: var(--font-mono); font-size: 10px; font-weight: 800;
+        letter-spacing: 0.18em; color: var(--cyan); margin-bottom: 8px;
+    }
+    .slider-row {
+        display: grid; grid-template-columns: 118px 1fr 44px;
+        gap: 10px; align-items: center;
+        margin-bottom: 7px;
+        font-family: var(--font-mono); font-size: 11px; color: #cde6fa;
+    }
+    .slider-row input[type=range] { width: 100%; accent-color: #22e6ff; }
+    .bind-grid {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .bind-btn {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 6px 9px;
+        font-family: var(--font-mono); font-size: 10.5px;
+        color: #b7d7f0;
+        background: rgba(12, 24, 42, 0.85);
+        border: 1px solid rgba(88, 195, 255, 0.28);
+        cursor: pointer;
+    }
+    .bind-btn kbd { color: var(--amber); font-weight: 800; }
+    .bind-btn.listening { border-color: var(--amber); color: #fff; box-shadow: 0 0 12px rgba(255, 216, 61, 0.55); }
+    .toggle-btn.on.automove {
+        color: #04101d;
+        background: linear-gradient(90deg, #2fff8a, #7dffbe);
+        border-color: #d6ffe9;
+        box-shadow: 0 0 14px rgba(47, 255, 138, 0.65);
+    }
+
     /* Ergonomic thumb-arc action buttons (big 62px hit targets!) */
     #touch-actions {
         position: fixed;
@@ -992,6 +1106,7 @@
         <div class="quick-toggles">
             <button id="shop-btn" class="toggle-btn">SHOP [B]</button>
             <button id="autofire-btn" class="toggle-btn on">AUTO-FIRE ON [F]</button>
+            <button id="automove-btn" class="toggle-btn">AUTO-MOVE OFF [G]</button>
             <button id="mute-btn" class="toggle-btn">AUDIO ON [M]</button>
             <button id="pause-btn" class="toggle-btn">PAUSE [P]</button>
         </div>
@@ -1006,6 +1121,17 @@
         <div id="touch-aim-pad" class="joy-pad"></div>
         <div id="touch-move" class="joy-zone"><span class="joy-lbl">MOVE</span><div id="touch-move-knob" class="joy-knob"></div></div>
         <div id="touch-aim" class="joy-zone"><span class="joy-lbl">AIM</span><div id="touch-aim-knob" class="joy-knob"></div></div>
+        <div id="mcpe-dpad">
+            <div class="dpad-empty"></div>
+            <button id="dpad-up" class="dpad-btn" data-dir="up">▲</button>
+            <div class="dpad-empty"></div>
+            <button id="dpad-left" class="dpad-btn" data-dir="left">◄</button>
+            <button id="dpad-dash" class="dpad-btn dpad-center" data-dir="dash">DASH</button>
+            <button id="dpad-right" class="dpad-btn" data-dir="right">►</button>
+            <div class="dpad-empty"></div>
+            <button id="dpad-down" class="dpad-btn" data-dir="down">▼</button>
+            <div class="dpad-empty"></div>
+        </div>
         <div id="touch-actions">
             <button id="touch-nova" class="touch-act-btn">NOVA</button>
             <button id="touch-spec" class="touch-act-btn">SPEC</button>
@@ -1083,10 +1209,12 @@
         <div class="go-title" style="color:var(--cyan); text-shadow:0 0 24px rgba(34,230,255,0.7)">PAUSED</div>
         <div class="settings-row">
             <button id="pause-autofire-btn" class="toggle-btn on">AUTO-FIRE ON [F]</button>
+            <button id="pause-automove-btn" class="toggle-btn">AUTO-MOVE OFF [G]</button>
             <button id="pause-shake-btn" class="toggle-btn on">SCREEN SHAKE ON</button>
         </div>
         <div style="margin-top:20px; display:flex; flex-direction:column; align-items:center;">
             <button id="resume-btn" class="cta-btn" style="margin-top:0">RESUME</button>
+            <button id="pause-controls-btn" class="sec-btn">CONTROLS &amp; SENSITIVITY</button>
             <button id="pause-account-btn" class="sec-btn">ACCOUNT &amp; CLOUD SAVE</button>
             <button id="pause-lb-btn" class="sec-btn">GLOBAL RANK</button>
             <button id="restart-btn-pause" class="sec-btn">RESTART RUN</button>
@@ -1114,6 +1242,44 @@
         </div>
         <div id="go-cloud-status" class="cloud-status"></div>
         <div style="margin-top:14px; font-family:var(--font-mono); font-size:10px; letter-spacing:0.2em; color:rgba(255,216,61,0.8);">CREATED BY RAJ PATHAK</div>
+    </div>
+</div>
+
+<!-- Controls, Sensitivity & MCPE D-Pad Modal -->
+<div id="controls-overlay" class="overlay hidden">
+    <div class="panel go-box" style="border-color:rgba(34,230,255,0.5); max-width:500px; width:94vw; padding:22px 22px 18px;">
+        <div class="go-title" style="color:var(--cyan); font-size:24px; text-shadow:0 0 20px rgba(34,230,255,0.65);">CONTROLS &amp; SENSITIVITY</div>
+        <div class="ctrl-grid">
+            <div class="ctrl-section">
+                <div class="ctrl-sec-title">TOUCH LAYOUT (MOBILE / TABLET)</div>
+                <div class="diff-row" style="margin-top:0; justify-content:flex-start; flex-wrap:wrap;">
+                    <button id="layout-joy-btn" class="diff-btn active">JOYSTICK</button>
+                    <button id="layout-mcpe-btn" class="diff-btn">D-PAD (MCPE)</button>
+                    <button id="swap-hands-btn" class="diff-btn">SWAP HANDS</button>
+                </div>
+            </div>
+            <div class="ctrl-section">
+                <div class="ctrl-sec-title">SENSITIVITY &amp; SIZE</div>
+                <div class="slider-row"><span>MOVE SENS</span><input id="sl-move-sens" type="range" min="0.5" max="2.0" step="0.05" value="1.0" /><span id="val-move-sens">1.00×</span></div>
+                <div class="slider-row"><span>AIM SENS</span><input id="sl-aim-sens" type="range" min="0.5" max="2.2" step="0.05" value="1.0" /><span id="val-aim-sens">1.00×</span></div>
+                <div class="slider-row"><span>BUTTON SIZE</span><input id="sl-ctrl-scale" type="range" min="0.75" max="1.35" step="0.05" value="1.0" /><span id="val-ctrl-scale">100%</span></div>
+            </div>
+            <div class="ctrl-section">
+                <div class="ctrl-sec-title">ASSISTS</div>
+                <div class="diff-row" style="margin-top:0; justify-content:flex-start; flex-wrap:wrap;">
+                    <button id="ctrl-autofire-btn" class="toggle-btn on">AUTO-FIRE ON [F]</button>
+                    <button id="ctrl-automove-btn" class="toggle-btn">AUTO-MOVE OFF [G]</button>
+                </div>
+            </div>
+            <div class="ctrl-section">
+                <div class="ctrl-sec-title">CUSTOM KEYBINDS (CLICK TO REBIND)</div>
+                <div id="bind-grid" class="bind-grid"></div>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+            <button id="ctrl-reset-btn" class="sec-btn" style="margin-top:0;">RESET DEFAULTS</button>
+            <button id="ctrl-close-btn" class="cta-btn" style="margin-top:0; padding:10px 30px; font-size:14px;">DONE</button>
+        </div>
     </div>
 </div>
 
@@ -1163,10 +1329,10 @@
     </div>
 </div>
 
-<script src="audio.js?v=22"></script>
-<script src="engine.js?v=22"></script>
-<script src="cloud.js?v=22"></script>
-<script src="game.js?v=22"></script>
+<script src="audio.js?v=23"></script>
+<script src="engine.js?v=23"></script>
+<script src="cloud.js?v=23"></script>
+<script src="game.js?v=23"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

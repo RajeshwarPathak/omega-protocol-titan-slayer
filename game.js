@@ -180,8 +180,27 @@
         touchSpec: document.getElementById('touch-spec'),
         touchNova: document.getElementById('touch-nova'),
         autofireBtn: document.getElementById('autofire-btn'),
+        automoveBtn: document.getElementById('automove-btn'),
         pauseAutofireBtn: document.getElementById('pause-autofire-btn'),
+        pauseAutomoveBtn: document.getElementById('pause-automove-btn'),
+        pauseControlsBtn: document.getElementById('pause-controls-btn'),
         pauseShakeBtn: document.getElementById('pause-shake-btn'),
+        controlsOverlay: document.getElementById('controls-overlay'),
+        layoutJoyBtn: document.getElementById('layout-joy-btn'),
+        layoutMcpeBtn: document.getElementById('layout-mcpe-btn'),
+        swapHandsBtn: document.getElementById('swap-hands-btn'),
+        slMoveSens: document.getElementById('sl-move-sens'),
+        slAimSens: document.getElementById('sl-aim-sens'),
+        slCtrlScale: document.getElementById('sl-ctrl-scale'),
+        valMoveSens: document.getElementById('val-move-sens'),
+        valAimSens: document.getElementById('val-aim-sens'),
+        valCtrlScale: document.getElementById('val-ctrl-scale'),
+        ctrlAutofireBtn: document.getElementById('ctrl-autofire-btn'),
+        ctrlAutomoveBtn: document.getElementById('ctrl-automove-btn'),
+        bindGrid: document.getElementById('bind-grid'),
+        ctrlResetBtn: document.getElementById('ctrl-reset-btn'),
+        ctrlCloseBtn: document.getElementById('ctrl-close-btn'),
+        dpadBtns: document.querySelectorAll('#mcpe-dpad .dpad-btn'),
         worldOverlay: document.getElementById('world-overlay'),
         reticle: document.getElementById('reticle'),
         goScore: document.getElementById('go-score'),
@@ -734,27 +753,103 @@
         });
     }
 
-    // Comfort settings: Auto-Fire ON by default, pure WASD straight aiming (no auto-aim, no mouse required)
+    // Comfort, Sensitivity, Control Layout (Joystick / MCPE D-Pad), Custom Keybinds & Auto-Move
+    const DEFAULT_BINDS = {
+        up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
+        dash: 'Space', special: 'KeyQ', nova: 'KeyE',
+        autofire: 'KeyF', automove: 'KeyG', shop: 'KeyB'
+    };
+    const BIND_LABELS = {
+        up: 'MOVE UP', down: 'MOVE DOWN', left: 'MOVE LEFT', right: 'MOVE RIGHT',
+        dash: 'DASH', special: 'SPECIAL', nova: 'NOVA',
+        autofire: 'AUTO-FIRE', automove: 'AUTO-MOVE', shop: 'SHOP'
+    };
+    let binds = { ...DEFAULT_BINDS };
+    try {
+        const sb = JSON.parse(localStorage.getItem('omega_binds') || '{}');
+        if (sb && typeof sb === 'object') Object.keys(DEFAULT_BINDS).forEach(k => { if (sb[k]) binds[k] = sb[k]; });
+    } catch (_) {}
+    let rebindingAction = null;
+
     let autoFire = localStorage.getItem('omega_v3_autofire') !== '0';
+    let autoMove = localStorage.getItem('omega_automove') === '1';
     let shakeEnabled = localStorage.getItem('omega_shake') !== '0';
+    let touchLayout = localStorage.getItem('omega_touch_layout') || 'joystick'; // 'joystick' | 'mcpe'
+    let swapHands = localStorage.getItem('omega_swap_hands') === '1';
+    let moveSens = Math.max(0.5, Math.min(2.0, Number(localStorage.getItem('omega_move_sens') || 1.0)));
+    let aimSens = Math.max(0.5, Math.min(2.2, Number(localStorage.getItem('omega_aim_sens') || 1.0)));
+    let ctrlScale = Math.max(0.75, Math.min(1.35, Number(localStorage.getItem('omega_ctrl_scale') || 1.0)));
+    const dpadState = { up: false, down: false, left: false, right: false };
     let dashBuffer = 0;
     let upgradeLockTimer = 0;
 
+    function formatKey(code) {
+        return String(code || '').replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, 'ARR-').toUpperCase();
+    }
+
+    function renderBindGrid() {
+        dom.bindGrid.innerHTML = '';
+        Object.keys(DEFAULT_BINDS).forEach(action => {
+            const btn = document.createElement('button');
+            btn.className = 'bind-btn' + (rebindingAction === action ? ' listening' : '');
+            btn.innerHTML = `<span>${BIND_LABELS[action]}</span><kbd>${rebindingAction === action ? 'PRESS KEY...' : formatKey(binds[action])}</kbd>`;
+            btn.addEventListener('click', () => {
+                rebindingAction = (rebindingAction === action) ? null : action;
+                renderBindGrid();
+            });
+            dom.bindGrid.appendChild(btn);
+        });
+    }
+
     function syncComfortUI() {
         const afText = autoFire ? 'AUTO-FIRE ON [F]' : 'AUTO-FIRE OFF [F]';
+        const amText = autoMove ? 'AUTO-MOVE ON [G]' : 'AUTO-MOVE OFF [G]';
         const shText = shakeEnabled ? 'SCREEN SHAKE ON' : 'SCREEN SHAKE OFF';
         dom.autofireBtn.textContent = afText;
         dom.autofireBtn.classList.toggle('on', autoFire);
         dom.pauseAutofireBtn.textContent = afText;
         dom.pauseAutofireBtn.classList.toggle('on', autoFire);
+        dom.ctrlAutofireBtn.textContent = afText;
+        dom.ctrlAutofireBtn.classList.toggle('on', autoFire);
+
+        dom.automoveBtn.textContent = amText;
+        dom.automoveBtn.classList.toggle('on', autoMove);
+        dom.automoveBtn.classList.toggle('automove', autoMove);
+        dom.pauseAutomoveBtn.textContent = amText;
+        dom.pauseAutomoveBtn.classList.toggle('on', autoMove);
+        dom.pauseAutomoveBtn.classList.toggle('automove', autoMove);
+        dom.ctrlAutomoveBtn.textContent = amText;
+        dom.ctrlAutomoveBtn.classList.toggle('on', autoMove);
+        dom.ctrlAutomoveBtn.classList.toggle('automove', autoMove);
+
         dom.pauseShakeBtn.textContent = shText;
         dom.pauseShakeBtn.classList.toggle('on', shakeEnabled);
+
+        document.body.classList.toggle('layout-mcpe', touchLayout === 'mcpe');
+        document.body.classList.toggle('swap-hands', swapHands);
+        document.documentElement.style.setProperty('--ctrl-scale', String(ctrlScale));
+
+        dom.layoutJoyBtn.classList.toggle('active', touchLayout === 'joystick');
+        dom.layoutMcpeBtn.classList.toggle('active', touchLayout === 'mcpe');
+        dom.swapHandsBtn.classList.toggle('active', swapHands);
+        dom.slMoveSens.value = String(moveSens);
+        dom.slAimSens.value = String(aimSens);
+        dom.slCtrlScale.value = String(ctrlScale);
+        dom.valMoveSens.textContent = `${moveSens.toFixed(2)}×`;
+        dom.valAimSens.textContent = `${aimSens.toFixed(2)}×`;
+        dom.valCtrlScale.textContent = `${Math.round(ctrlScale * 100)}%`;
+        renderBindGrid();
     }
     syncComfortUI();
 
     function toggleAutoFire() {
         autoFire = !autoFire;
         localStorage.setItem('omega_v3_autofire', autoFire ? '1' : '0');
+        syncComfortUI();
+    }
+    function toggleAutoMove() {
+        autoMove = !autoMove;
+        localStorage.setItem('omega_automove', autoMove ? '1' : '0');
         syncComfortUI();
     }
     function toggleShake() {
@@ -817,8 +912,10 @@
         const nx = dist > 0.001 ? dx / dist : 0;
         const ny = dist > 0.001 ? dy / dist : 0;
         knobEl.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
-        // Forgiving deadzone + reach full speed at 65% drag so short thumb movements feel crisp!
-        const norm = dist < 5 ? 0 : Math.min(1, clamped / (maxR * 0.65));
+        // Optimized deadzone + sensitivity scaling!
+        const sensFactor = (zoneEl === dom.touchAim) ? aimSens : moveSens;
+        const rawNorm = dist < 5 ? 0 : (clamped / (maxR * 0.65)) * sensFactor;
+        const norm = Math.min(1, rawNorm);
         return { x: nx * norm, y: ny * norm, dist };
     }
 
@@ -915,6 +1012,23 @@
         dom.touchDash.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerDash(); }, { passive: false });
         dom.touchSpec.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerSpecial(); }, { passive: false });
         dom.touchNova.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerNova(); }, { passive: false });
+
+        // Bind Minecraft PE Style D-Pad (multi-touch press & slide friendly!)
+        dom.dpadBtns.forEach(btn => {
+            const dir = btn.dataset.dir;
+            btn.addEventListener('touchstart', e => {
+                e.preventDefault(); e.stopPropagation(); audio.init(); enableTouchUI();
+                if (dir === 'dash') { triggerDash(); btn.classList.add('pressed'); return; }
+                dpadState[dir] = true;
+                btn.classList.add('pressed');
+            }, { passive: false });
+            const endD = () => {
+                if (dir !== 'dash') dpadState[dir] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('touchend', endD);
+            btn.addEventListener('touchcancel', endD);
+        });
 
         window.addEventListener('touchstart', () => enableTouchUI(), { once: true, passive: true });
     }
@@ -1388,8 +1502,8 @@
             return;
         }
         dashBuffer = 0;
-        const ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + touchMoveVec.x;
-        const iz = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + touchMoveVec.z;
+        const ix = ((keys[binds.right] || keys['ArrowRight'] || dpadState.right) ? 1 : 0) - ((keys[binds.left] || keys['ArrowLeft'] || dpadState.left) ? 1 : 0) + touchMoveVec.x;
+        const iz = ((keys[binds.down] || keys['ArrowDown'] || dpadState.down) ? 1 : 0) - ((keys[binds.up] || keys['ArrowUp'] || dpadState.up) ? 1 : 0) + touchMoveVec.z;
         if (ix !== 0 || iz !== 0) {
             const l = Math.hypot(ix, iz);
             player.dashDirX = ix / l;
@@ -1655,7 +1769,17 @@
             }
             return;
         }
+        if (rebindingAction) {
+            e.preventDefault();
+            if (e.code === 'Escape') { rebindingAction = null; renderBindGrid(); return; }
+            binds[rebindingAction] = e.code;
+            localStorage.setItem('omega_binds', JSON.stringify(binds));
+            rebindingAction = null;
+            renderBindGrid();
+            return;
+        }
         if (e.code === 'Escape') {
+            if (!dom.controlsOverlay.classList.contains('hidden')) { dom.controlsOverlay.classList.add('hidden'); return; }
             if (!dom.accountOverlay.classList.contains('hidden')) { dom.accountOverlay.classList.add('hidden'); return; }
             if (!dom.lbOverlay.classList.contains('hidden')) { dom.lbOverlay.classList.add('hidden'); return; }
         }
@@ -1666,17 +1790,19 @@
         if (e.code === 'KeyM') {
             const m = audio.toggleMute();
             dom.muteBtn.textContent = m ? 'AUDIO OFF [M]' : 'AUDIO ON [M]';
-        } else if (e.code === 'KeyF') {
+        } else if (e.code === binds.autofire) {
             toggleAutoFire();
-        } else if (e.code === 'KeyB') {
+        } else if (e.code === binds.automove) {
+            toggleAutoMove();
+        } else if (e.code === binds.shop) {
             if (state === 'shop') closeShop();
             else if (state === 'playing' || state === 'upgrade' || state === 'paused') openShop();
         }
-        if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        if (e.code === binds.dash || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
             if (!e.repeat) triggerDash();
-        } else if (e.code === 'KeyQ') {
+        } else if (e.code === binds.special) {
             triggerSpecial();
-        } else if (e.code === 'KeyE') {
+        } else if (e.code === binds.nova) {
             triggerNova();
         } else if (e.code === 'KeyP' || e.code === 'Escape') {
             if (state === 'shop') {
@@ -1806,8 +1932,32 @@
         });
     }
     dom.autofireBtn.addEventListener('click', toggleAutoFire);
+    dom.automoveBtn.addEventListener('click', toggleAutoMove);
     dom.pauseAutofireBtn.addEventListener('click', toggleAutoFire);
+    dom.pauseAutomoveBtn.addEventListener('click', toggleAutoMove);
+    dom.ctrlAutofireBtn.addEventListener('click', toggleAutoFire);
+    dom.ctrlAutomoveBtn.addEventListener('click', toggleAutoMove);
     dom.pauseShakeBtn.addEventListener('click', toggleShake);
+    dom.pauseControlsBtn.addEventListener('click', () => { syncComfortUI(); dom.controlsOverlay.classList.remove('hidden'); });
+    dom.ctrlCloseBtn.addEventListener('click', () => { rebindingAction = null; dom.controlsOverlay.classList.add('hidden'); });
+    dom.layoutJoyBtn.addEventListener('click', () => { touchLayout = 'joystick'; localStorage.setItem('omega_touch_layout', touchLayout); syncComfortUI(); });
+    dom.layoutMcpeBtn.addEventListener('click', () => { touchLayout = 'mcpe'; localStorage.setItem('omega_touch_layout', touchLayout); syncComfortUI(); });
+    dom.swapHandsBtn.addEventListener('click', () => { swapHands = !swapHands; localStorage.setItem('omega_swap_hands', swapHands ? '1' : '0'); syncComfortUI(); });
+    dom.slMoveSens.addEventListener('input', () => { moveSens = Number(dom.slMoveSens.value); localStorage.setItem('omega_move_sens', String(moveSens)); dom.valMoveSens.textContent = `${moveSens.toFixed(2)}×`; });
+    dom.slAimSens.addEventListener('input', () => { aimSens = Number(dom.slAimSens.value); localStorage.setItem('omega_aim_sens', String(aimSens)); dom.valAimSens.textContent = `${aimSens.toFixed(2)}×`; });
+    dom.slCtrlScale.addEventListener('input', () => { ctrlScale = Number(dom.slCtrlScale.value); localStorage.setItem('omega_ctrl_scale', String(ctrlScale)); document.documentElement.style.setProperty('--ctrl-scale', String(ctrlScale)); dom.valCtrlScale.textContent = `${Math.round(ctrlScale * 100)}%`; });
+    dom.ctrlResetBtn.addEventListener('click', () => {
+        binds = { ...DEFAULT_BINDS };
+        moveSens = 1.0; aimSens = 1.0; ctrlScale = 1.0; touchLayout = 'joystick'; swapHands = false;
+        localStorage.removeItem('omega_binds');
+        localStorage.setItem('omega_move_sens', '1.0');
+        localStorage.setItem('omega_aim_sens', '1.0');
+        localStorage.setItem('omega_ctrl_scale', '1.0');
+        localStorage.setItem('omega_touch_layout', 'joystick');
+        localStorage.setItem('omega_swap_hands', '0');
+        rebindingAction = null;
+        syncComfortUI();
+    });
     dom.shopBtn.addEventListener('click', () => {
         if (state === 'shop') closeShop();
         else openShop();
@@ -1963,9 +2113,63 @@
             if (comboTimer <= 0) combo = 1;
         }
 
-        // Player movement: WASD ONLY (completely decoupled from Arrow Key aiming)
-        const ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + touchMoveVec.x;
-        const iz = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + touchMoveVec.z;
+        // Player movement: Custom Keybinds + Arrow Keys + Joystick + MCPE D-Pad + optional Smart Auto-Move [G]
+        const keyRight = (keys[binds.right] || keys['ArrowRight'] || dpadState.right) ? 1 : 0;
+        const keyLeft  = (keys[binds.left]  || keys['ArrowLeft']  || dpadState.left)  ? 1 : 0;
+        const keyDown  = (keys[binds.down]  || keys['ArrowDown']  || dpadState.down)  ? 1 : 0;
+        const keyUp    = (keys[binds.up]    || keys['ArrowUp']    || dpadState.up)    ? 1 : 0;
+        let ix = (keyRight - keyLeft) + touchMoveVec.x;
+        let iz = (keyDown - keyUp) + touchMoveVec.z;
+
+        // Smart Auto-Move [G]: dodges bullets, collects pickups & orbits enemies cleanly when no manual input is held
+        if (autoMove && Math.hypot(ix, iz) < 0.1) {
+            let ax = 0, az = 0;
+            // Dodge nearby enemy bullets & mortars
+            for (const b of bullets) {
+                if (!b.isEnemy) continue;
+                const dx = player.x - b.x, dz = player.z - b.z;
+                const d = Math.hypot(dx, dz);
+                if (d < 5.5 && d > 0.05) {
+                    const push = (5.5 - d) * 1.4;
+                    ax += (dx / d) * push;
+                    az += (dz / d) * push;
+                }
+            }
+            // Pull toward nearby safe pickups
+            for (const pk of pickups) {
+                const dx = pk.x - player.x, dz = pk.z - player.z;
+                const d = Math.hypot(dx, dz);
+                if (d < 9.5 && d > 0.5) {
+                    ax += (dx / d) * 1.25;
+                    az += (dz / d) * 1.25;
+                }
+            }
+            // Orbit / hunt nearest enemy at comfortable combat range
+            let near = null, nearD = Infinity;
+            for (const e of enemies) {
+                if (e.hp <= 0) continue;
+                const d = dist2(player.x, player.z, e.x, e.z);
+                if (d < nearD) { nearD = d; near = e; }
+            }
+            if (near) {
+                const dx = near.x - player.x, dz = near.z - player.z;
+                const d = nearD || 1;
+                const ideal = near.kind === 'titan' ? 11.5 : 8.5;
+                if (d > ideal + 2.0) { ax += (dx / d) * 1.1; az += (dz / d) * 1.1; }
+                else if (d < ideal - 2.0) { ax -= (dx / d) * 1.3; az -= (dz / d) * 1.3; }
+                // Gentle strafe orbit so player stays hard to hit
+                ax += (-dz / d) * 0.65;
+                az += (dx / d) * 0.65;
+            }
+            // Soft pull back inside arena edges
+            const edge = ARENA_R - 4.5;
+            if (player.x > edge) ax -= 2.0;
+            if (player.x < -edge) ax += 2.0;
+            if (player.z > edge) az -= 2.0;
+            if (player.z < -edge) az += 2.0;
+            ix = ax; iz = az;
+        }
+
         let mx = ix, mz = iz;
         const mlen = Math.hypot(mx, mz);
         if (mlen > 0) { mx /= mlen; mz /= mlen; }
