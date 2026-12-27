@@ -534,82 +534,107 @@
         max-width: calc(100vw - 20px);
     }
 
-    /* -------- Virtual Touch Controls (auto-shown on phone/tablet touch devices) -------- */
+    /* -------- Virtual Touch Controls (floating twin-stick, ONLY during active combat!) -------- */
     #touch-controls {
         display: none;
         position: fixed; inset: 0;
         pointer-events: none;
-        z-index: 18;
+        z-index: 16;
     }
-    body.touch-mode #touch-controls { display: block; }
+    body.touch-mode.in-game #touch-controls { display: block; }
     body.touch-mode #controls-bar { display: none; }
     body.touch-mode #reticle { display: none !important; }
     body.touch-mode.playing-cursor { cursor: auto; }
 
-    .joy-zone {
-        position: absolute;
-        bottom: max(22px, env(safe-area-inset-bottom) + 12px);
-        width: 122px; height: 122px;
-        border-radius: 50%;
-        background: rgba(8, 20, 38, 0.42);
-        border: 2px solid rgba(34, 230, 255, 0.38);
-        box-shadow: inset 0 0 22px rgba(34, 230, 255, 0.14);
-        display: flex; align-items: center; justify-content: center;
+    /* Invisible full-half touch pads so your thumb NEVER misses the joystick! */
+    .joy-pad {
+        position: fixed;
+        top: 118px;
+        bottom: 0;
+        width: 50vw;
         pointer-events: auto;
         touch-action: none;
     }
-    #touch-move { left: max(20px, env(safe-area-inset-left) + 14px); }
+    #touch-move-pad { left: 0; }
+    #touch-aim-pad { right: 0; }
+
+    /* Visual joystick base (floats right where your thumb lands!) */
+    .joy-zone {
+        position: fixed;
+        bottom: max(30px, env(safe-area-inset-bottom) + 18px);
+        width: 118px; height: 118px;
+        margin-left: -59px; margin-top: -59px;
+        border-radius: 50%;
+        background: rgba(8, 20, 38, 0.34);
+        border: 2px solid rgba(34, 230, 255, 0.34);
+        box-shadow: inset 0 0 22px rgba(34, 230, 255, 0.14);
+        display: flex; align-items: center; justify-content: center;
+        pointer-events: none;
+        opacity: 0.58;
+        transition: opacity 0.12s;
+    }
+    .joy-zone.active { opacity: 1; background: rgba(8, 20, 38, 0.52); }
+    #touch-move { left: max(84px, env(safe-area-inset-left) + 74px); bottom: auto; top: calc(100% - max(88px, env(safe-area-inset-bottom) + 78px)); }
     #touch-aim {
-        right: max(20px, env(safe-area-inset-right) + 14px);
-        border-color: rgba(255, 216, 61, 0.42);
+        left: calc(100% - max(84px, env(safe-area-inset-right) + 74px));
+        top: calc(100% - max(88px, env(safe-area-inset-bottom) + 78px));
+        bottom: auto;
+        border-color: rgba(255, 216, 61, 0.38);
     }
     .joy-knob {
-        width: 48px; height: 48px;
+        width: 50px; height: 50px;
         border-radius: 50%;
-        background: radial-gradient(circle at 35% 35%, rgba(160, 250, 255, 0.92), rgba(16, 175, 235, 0.72));
-        border: 1.5px solid rgba(255, 255, 255, 0.75);
-        box-shadow: 0 0 18px rgba(34, 230, 255, 0.65);
+        background: radial-gradient(circle at 35% 35%, rgba(180, 252, 255, 0.95), rgba(16, 175, 235, 0.78));
+        border: 2px solid rgba(255, 255, 255, 0.8);
+        box-shadow: 0 0 18px rgba(34, 230, 255, 0.7);
         pointer-events: none;
     }
     #touch-aim-knob {
-        background: radial-gradient(circle at 35% 35%, rgba(255, 240, 150, 0.92), rgba(255, 160, 24, 0.75));
-        box-shadow: 0 0 18px rgba(255, 200, 50, 0.65);
+        background: radial-gradient(circle at 35% 35%, rgba(255, 245, 165, 0.95), rgba(255, 160, 24, 0.78));
+        box-shadow: 0 0 18px rgba(255, 200, 50, 0.7);
     }
     .joy-lbl {
-        position: absolute; top: -18px;
-        font-family: var(--font-mono); font-size: 9px; font-weight: 800;
-        letter-spacing: 0.16em; color: rgba(185, 228, 255, 0.7);
+        position: absolute; top: -19px;
+        font-family: var(--font-mono); font-size: 9.5px; font-weight: 800;
+        letter-spacing: 0.16em; color: rgba(195, 232, 255, 0.78);
+        text-shadow: 0 1px 4px rgba(0,0,0,0.9);
         pointer-events: none;
     }
+
+    /* Ergonomic thumb-arc action buttons (big 62px hit targets!) */
     #touch-actions {
-        position: absolute;
-        right: max(18px, env(safe-area-inset-right) + 12px);
-        bottom: calc(max(22px, env(safe-area-inset-bottom) + 12px) + 138px);
-        display: flex; gap: 10px;
+        position: fixed;
+        right: max(18px, env(safe-area-inset-right) + 14px);
+        bottom: calc(max(24px, env(safe-area-inset-bottom) + 14px) + 148px);
+        display: flex; flex-direction: column; gap: 10px;
         pointer-events: auto;
+        z-index: 20;
     }
     .touch-act-btn {
-        width: 56px; height: 56px;
+        width: 62px; height: 62px;
         border-radius: 50%;
-        font-family: var(--font-mono); font-size: 10px; font-weight: 900;
+        font-family: var(--font-mono); font-size: 10.5px; font-weight: 900;
         letter-spacing: 0.06em;
         color: #9dc7ea;
-        background: rgba(8, 18, 34, 0.76);
-        border: 2px solid rgba(110, 175, 230, 0.35);
+        background: rgba(8, 18, 34, 0.8);
+        border: 2px solid rgba(110, 175, 230, 0.4);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
         touch-action: none;
         display: flex; align-items: center; justify-content: center;
+        transition: transform 0.08s;
     }
+    .touch-act-btn:active { transform: scale(0.9); }
     #touch-dash.ready {
-        color: #04101d; background: rgba(34, 230, 255, 0.88);
-        border-color: #d6fbff; box-shadow: 0 0 16px rgba(34, 230, 255, 0.65);
+        color: #04101d; background: rgba(34, 230, 255, 0.9);
+        border-color: #d6fbff; box-shadow: 0 0 18px rgba(34, 230, 255, 0.7);
     }
     #touch-spec.ready {
-        color: #fff; background: rgba(176, 86, 255, 0.88);
-        border-color: #f0ccff; box-shadow: 0 0 16px rgba(180, 95, 255, 0.7);
+        color: #fff; background: rgba(176, 86, 255, 0.9);
+        border-color: #f0ccff; box-shadow: 0 0 18px rgba(180, 95, 255, 0.72);
     }
     #touch-nova.ready {
         color: #0b0900; background: linear-gradient(135deg, #ffbe1a, #fff070);
-        border-color: #fff8c4; box-shadow: 0 0 22px rgba(255, 216, 61, 0.9);
+        border-color: #fff8c4; box-shadow: 0 0 24px rgba(255, 216, 61, 0.92);
         animation: pulseGlow 0.55s ease-in-out infinite alternate;
     }
 
@@ -625,46 +650,55 @@
     }
 
     @media (max-width: 900px) {
-        #vitals { width: clamp(165px, 34vw, 220px); padding: 9px 10px 7px; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); }
-        .bar-lbl { font-size: 9.5px; letter-spacing: 0.05em; }
-        .bar-row { margin-bottom: 6px; }
-        #top-center { top: max(10px, env(safe-area-inset-top)); min-width: 120px; }
-        #wave-pill { padding: 5px 11px; gap: 6px; }
-        #wave-text { font-size: 11.5px; letter-spacing: 0.1em; }
+        #vitals { width: clamp(160px, 38vw, 220px); padding: 8px 10px 6px; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
+        .bar-lbl { font-size: 9px; letter-spacing: 0.04em; }
+        .bar-row { margin-bottom: 5px; }
+        .bar-track { height: 8px; }
+        .bar-track.thin { height: 5px; }
+        #top-center { top: max(8px, env(safe-area-inset-top)); min-width: 100px; }
+        #wave-pill { padding: 4px 10px; gap: 6px; }
+        #wave-text { font-size: 11px; letter-spacing: 0.09em; }
         #wave-enemies { font-size: 9px; }
-        #top-right { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
-        #score-box { padding: 6px 10px; }
-        #score-text { font-size: 16px; }
-        #best-text { font-size: 9px; }
-        #gold-box { font-size: 12px; padding: 3px 8px; margin-top: 4px; }
-        .toggle-btn { font-size: 9.5px; padding: 4px 8px; }
-        #radar-wrap { bottom: max(168px, env(safe-area-inset-bottom) + 158px); right: auto; left: max(12px, env(safe-area-inset-left)); }
-        #radar-canvas { width: 82px; height: 82px; }
+        #top-right { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
+        #score-box { padding: 5px 9px; }
+        #score-text { font-size: 15px; }
+        #best-text { font-size: 8.5px; }
+        #gold-box { font-size: 11.5px; padding: 3px 8px; margin-top: 4px; }
+        .quick-toggles { gap: 4px; margin-top: 4px; }
+        .toggle-btn { font-size: 9px; padding: 5px 8px; }
+        #radar-wrap { bottom: max(18px, env(safe-area-inset-bottom) + 12px); right: auto; left: 50%; transform: translateX(-50%); }
+        #radar-canvas { width: 70px; height: 70px; }
+        #radar-lbl { display: none; }
         #controls-bar { padding: 5px 10px; font-size: 9px; gap: 7px; }
-        #boss-wrap { bottom: calc(max(22px, env(safe-area-inset-bottom) + 12px) + 148px); width: min(360px, 86vw); }
+        #boss-wrap { bottom: calc(max(22px, env(safe-area-inset-bottom) + 12px) + 150px); width: min(340px, 82vw); }
     }
 
-    @media (max-width: 520px) {
-        #vitals { width: 42vw; }
-        #top-center { top: auto; bottom: 8px; }
-        body.touch-mode #top-center { top: max(8px, env(safe-area-inset-top)); bottom: auto; }
+    @media (max-width: 560px) {
+        #vitals { width: 45vw; }
+        #top-center { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 14; }
+        #wave-pill { padding: 3px 9px; }
         #wave-enemies { display: none; }
-        .joy-zone { width: 108px; height: 108px; }
-        .joy-knob { width: 42px; height: 42px; }
-        .touch-act-btn { width: 50px; height: 50px; font-size: 9px; }
-        .go-box { min-width: min(340px, 90vw); padding: 22px 20px; }
-        #shop-cards { grid-template-columns: 1fr; max-height: 58vh; }
-        .upgrade-card { width: min(290px, 88vw); min-height: 135px; padding: 14px; }
+        #score-box { min-width: 96px; }
+        .joy-zone { width: 108px; height: 108px; margin-left: -54px; margin-top: -54px; }
+        .joy-knob { width: 44px; height: 44px; }
+        .touch-act-btn { width: 58px; height: 58px; font-size: 10px; }
+        #touch-actions { bottom: calc(max(18px, env(safe-area-inset-bottom) + 12px) + 144px); gap: 8px; }
+        .go-box { min-width: min(340px, 92vw); padding: 20px 18px; }
+        #shop-cards { grid-template-columns: 1fr; max-height: 56vh; }
+        .upgrade-card { width: min(295px, 88vw); min-height: 126px; padding: 14px; }
         .title-eyebrow { font-size: 10px; letter-spacing: 0.24em; }
         .diff-row { flex-wrap: wrap; justify-content: center; }
+        body:not(.touch-mode) #controls-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 8.5px; }
     }
 
     @media (max-width: 900px) and (orientation: landscape) {
-        .joy-zone { width: 104px; height: 104px; bottom: max(12px, env(safe-area-inset-bottom) + 6px); }
-        #touch-actions { bottom: max(12px, env(safe-area-inset-bottom) + 6px); right: calc(max(20px, env(safe-area-inset-right) + 14px) + 118px); }
-        #radar-wrap { bottom: max(14px, env(safe-area-inset-bottom) + 8px); left: 50%; transform: translateX(-50%); }
-        #radar-canvas { width: 72px; height: 72px; }
-        #boss-wrap { top: 52px; bottom: auto; width: 320px; }
+        .joy-pad { top: 82px; }
+        #touch-actions { flex-direction: row; bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 12px); right: calc(max(18px, env(safe-area-inset-right) + 14px) + 132px); }
+        #touch-move { left: max(76px, env(safe-area-inset-left) + 66px); top: calc(100% - max(74px, env(safe-area-inset-bottom) + 66px)); }
+        #touch-aim { left: calc(100% - max(76px, env(safe-area-inset-right) + 66px)); top: calc(100% - max(74px, env(safe-area-inset-bottom) + 66px)); }
+        #radar-wrap { bottom: max(10px, env(safe-area-inset-bottom) + 6px); left: 50%; transform: translateX(-50%); }
+        #radar-canvas { width: 62px; height: 62px; }
+        #boss-wrap { top: 46px; bottom: auto; width: 300px; }
     }
     #controls-bar kbd {
         color: var(--cyan); font-family: var(--font-mono); font-weight: 800;
@@ -968,13 +1002,15 @@
         <div id="radar-lbl">RADAR</div>
     </div>
     <div id="touch-controls">
+        <div id="touch-move-pad" class="joy-pad"></div>
+        <div id="touch-aim-pad" class="joy-pad"></div>
         <div id="touch-move" class="joy-zone"><span class="joy-lbl">MOVE</span><div id="touch-move-knob" class="joy-knob"></div></div>
-        <div id="touch-actions">
-            <button id="touch-dash" class="touch-act-btn">DASH</button>
-            <button id="touch-spec" class="touch-act-btn">SPEC</button>
-            <button id="touch-nova" class="touch-act-btn">NOVA</button>
-        </div>
         <div id="touch-aim" class="joy-zone"><span class="joy-lbl">AIM</span><div id="touch-aim-knob" class="joy-knob"></div></div>
+        <div id="touch-actions">
+            <button id="touch-nova" class="touch-act-btn">NOVA</button>
+            <button id="touch-spec" class="touch-act-btn">SPEC</button>
+            <button id="touch-dash" class="touch-act-btn">DASH</button>
+        </div>
     </div>
     <div id="active-stats"></div>
     <div id="controls-bar" class="panel">
@@ -1127,10 +1163,10 @@
     </div>
 </div>
 
-<script src="audio.js?v=21"></script>
-<script src="engine.js?v=21"></script>
-<script src="cloud.js?v=21"></script>
-<script src="game.js?v=21"></script>
+<script src="audio.js?v=22"></script>
+<script src="engine.js?v=22"></script>
+<script src="cloud.js?v=22"></script>
+<script src="game.js?v=22"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

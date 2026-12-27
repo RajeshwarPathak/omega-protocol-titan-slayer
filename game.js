@@ -171,8 +171,10 @@
         pauseBtn: document.getElementById('pause-btn'),
         touchControls: document.getElementById('touch-controls'),
         touchMove: document.getElementById('touch-move'),
+        touchMovePad: document.getElementById('touch-move-pad'),
         touchMoveKnob: document.getElementById('touch-move-knob'),
         touchAim: document.getElementById('touch-aim'),
+        touchAimPad: document.getElementById('touch-aim-pad'),
         touchAimKnob: document.getElementById('touch-aim-knob'),
         touchDash: document.getElementById('touch-dash'),
         touchSpec: document.getElementById('touch-spec'),
@@ -815,25 +817,38 @@
         const nx = dist > 0.001 ? dx / dist : 0;
         const ny = dist > 0.001 ? dy / dist : 0;
         knobEl.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
-        return { x: nx * (clamped / maxR), y: ny * (clamped / maxR), dist };
+        // Forgiving deadzone + reach full speed at 65% drag so short thumb movements feel crisp!
+        const norm = dist < 5 ? 0 : Math.min(1, clamped / (maxR * 0.65));
+        return { x: nx * norm, y: ny * norm, dist };
     }
 
     function bindTouchControls() {
-        const maxR = 42;
-        dom.touchMove.addEventListener('touchstart', e => {
+        const maxR = 46;
+        const resetZonePos = (el, isLeft) => {
+            el.classList.remove('active');
+            el.style.left = '';
+            el.style.top = '';
+        };
+
+        // Full left-half floating Move joystick — thumb never misses!
+        dom.touchMovePad.addEventListener('touchstart', e => {
+            if (state !== 'playing') return;
             e.preventDefault();
             audio.init();
             enableTouchUI();
             if (moveTouchId !== null) return;
             const t = e.changedTouches[0];
             moveTouchId = t.identifier;
-            const r = dom.touchMove.getBoundingClientRect();
-            moveOrigin = { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
-            const res = updateJoystick(dom.touchMove, dom.touchMoveKnob, t, moveOrigin, maxR);
-            touchMoveVec.x = res.x; touchMoveVec.z = res.y;
+            moveOrigin = { x: t.clientX, y: t.clientY };
+            dom.touchMove.style.left = `${t.clientX}px`;
+            dom.touchMove.style.top = `${t.clientY}px`;
+            dom.touchMove.classList.add('active');
+            dom.touchMoveKnob.style.transform = 'translate(0px, 0px)';
+            touchMoveVec.x = 0; touchMoveVec.z = 0;
         }, { passive: false });
 
-        dom.touchMove.addEventListener('touchmove', e => {
+        dom.touchMovePad.addEventListener('touchmove', e => {
+            if (state !== 'playing') return;
             e.preventDefault();
             for (const t of e.changedTouches) {
                 if (t.identifier === moveTouchId) {
@@ -849,27 +864,32 @@
                     moveTouchId = null;
                     touchMoveVec.x = 0; touchMoveVec.z = 0;
                     dom.touchMoveKnob.style.transform = 'translate(0px, 0px)';
+                    resetZonePos(dom.touchMove, true);
                 }
             }
         };
-        dom.touchMove.addEventListener('touchend', endMove);
-        dom.touchMove.addEventListener('touchcancel', endMove);
+        dom.touchMovePad.addEventListener('touchend', endMove);
+        dom.touchMovePad.addEventListener('touchcancel', endMove);
 
-        dom.touchAim.addEventListener('touchstart', e => {
+        // Full right-half floating 360° Aim joystick — stays locked where you last aimed!
+        dom.touchAimPad.addEventListener('touchstart', e => {
+            if (state !== 'playing') return;
             e.preventDefault();
             audio.init();
             enableTouchUI();
             if (aimTouchId !== null) return;
             const t = e.changedTouches[0];
             aimTouchId = t.identifier;
-            const r = dom.touchAim.getBoundingClientRect();
-            aimOrigin = { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
-            const res = updateJoystick(dom.touchAim, dom.touchAimKnob, t, aimOrigin, maxR);
-            if (res.dist > 6) player.yaw = Math.atan2(res.x, res.y);
+            aimOrigin = { x: t.clientX, y: t.clientY };
+            dom.touchAim.style.left = `${t.clientX}px`;
+            dom.touchAim.style.top = `${t.clientY}px`;
+            dom.touchAim.classList.add('active');
+            dom.touchAimKnob.style.transform = 'translate(0px, 0px)';
             mouseAimActive = false;
         }, { passive: false });
 
-        dom.touchAim.addEventListener('touchmove', e => {
+        dom.touchAimPad.addEventListener('touchmove', e => {
+            if (state !== 'playing') return;
             e.preventDefault();
             for (const t of e.changedTouches) {
                 if (t.identifier === aimTouchId) {
@@ -885,15 +905,16 @@
                 if (t.identifier === aimTouchId) {
                     aimTouchId = null;
                     dom.touchAimKnob.style.transform = 'translate(0px, 0px)';
+                    resetZonePos(dom.touchAim, false);
                 }
             }
         };
-        dom.touchAim.addEventListener('touchend', endAim);
-        dom.touchAim.addEventListener('touchcancel', endAim);
+        dom.touchAimPad.addEventListener('touchend', endAim);
+        dom.touchAimPad.addEventListener('touchcancel', endAim);
 
-        dom.touchDash.addEventListener('touchstart', e => { e.preventDefault(); audio.init(); triggerDash(); }, { passive: false });
-        dom.touchSpec.addEventListener('touchstart', e => { e.preventDefault(); audio.init(); triggerSpecial(); }, { passive: false });
-        dom.touchNova.addEventListener('touchstart', e => { e.preventDefault(); audio.init(); triggerNova(); }, { passive: false });
+        dom.touchDash.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerDash(); }, { passive: false });
+        dom.touchSpec.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerSpecial(); }, { passive: false });
+        dom.touchNova.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio.init(); triggerNova(); }, { passive: false });
 
         window.addEventListener('touchstart', () => enableTouchUI(), { once: true, passive: true });
     }
@@ -1800,6 +1821,8 @@
     // -------- Simulation Update --------
     function update(rawDt) {
         globalTime += rawDt;
+        // Toggle in-game class so touch controls ONLY appear during active combat (never blocking modals/menus!)
+        document.body.classList.toggle('in-game', state === 'playing');
         engine.time = globalTime;
 
         // Always decay post FX smoothly
