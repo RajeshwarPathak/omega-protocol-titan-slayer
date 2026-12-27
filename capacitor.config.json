@@ -1,0 +1,9 @@
+{
+  "appId": "com.rajpathak.omegaprotocol",
+  "appName": "Omega Protocol",
+  "webDir": "www",
+  "backgroundColor": "#040812",
+  "server": {
+    "androidScheme": "https"
+  }
+}

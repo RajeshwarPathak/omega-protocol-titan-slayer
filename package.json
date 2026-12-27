@@ -1,0 +1,50 @@
+{
+  "name": "omega-protocol-titan-slayer",
+  "version": "1.0.0",
+  "description": "OMEGA PROTOCOL: TITAN SLAYER - WebGL2 3D tactical mech arena shooter by Raj Pathak",
+  "author": "Raj Pathak",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable",
+    "build:linux": "electron-builder --linux AppImage deb"
+  },
+  "build": {
+    "appId": "com.rajpathak.omegaprotocol",
+    "productName": "OMEGA PROTOCOL",
+    "files": [
+      "index.html",
+      "audio.js",
+      "engine.js",
+      "game.js",
+      "manifest.webmanifest",
+      "sw.js",
+      "electron-main.js",
+      "icons/**/*"
+    ],
+    "win": {
+      "icon": "icons/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "OMEGA-PROTOCOL-Windows-${version}.exe"
+    },
+    "linux": {
+      "icon": "icons/icon-512.png",
+      "category": "Game",
+      "maintainer": "Raj Pathak <raj@example.com>",
+      "target": ["AppImage", "deb"],
+      "artifactName": "OMEGA-PROTOCOL-Linux-${version}.${ext}"
+    },
+    "deb": {
+      "artifactName": "OMEGA-PROTOCOL-Ubuntu-${version}.deb"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

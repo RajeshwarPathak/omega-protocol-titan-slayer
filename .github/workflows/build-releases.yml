@@ -1,0 +1,124 @@
+name: Build Multi-Platform Releases
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    name: Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMEGA-PROTOCOL-Windows-exe
+          path: dist/*.exe
+
+  linux-ubuntu:
+    name: Linux & Ubuntu (.AppImage / .deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMEGA-PROTOCOL-Linux-Ubuntu
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+
+  android-apk:
+    name: Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build Capacitor Android APK
+        run: |
+          mkdir -p cap-app/www
+          cp capacitor.config.json cap-app/
+          cp index.html audio.js engine.js game.js manifest.webmanifest sw.js cap-app/www/
+          cp -r icons cap-app/www/
+          cd cap-app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../OMEGA-PROTOCOL-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMEGA-PROTOCOL-Android-apk
+          path: OMEGA-PROTOCOL-Android.apk
+
+  ios-unsigned:
+    name: iOS (unsigned .ipa)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build Capacitor iOS unsigned IPA
+        run: |
+          mkdir -p cap-app/www
+          cp capacitor.config.json cap-app/
+          cp index.html audio.js engine.js game.js manifest.webmanifest sw.js cap-app/www/
+          cp -r icons cap-app/www/
+          cd cap-app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npx cap add ios
+          npx cap sync ios
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r ../OMEGA-PROTOCOL-iOS-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMEGA-PROTOCOL-iOS-unsigned-ipa
+          path: OMEGA-PROTOCOL-iOS-unsigned.ipa
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-exe, linux-ubuntu, android-apk, ios-unsigned]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true

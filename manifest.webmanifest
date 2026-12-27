@@ -1,0 +1,24 @@
+{
+  "name": "OMEGA PROTOCOL: TITAN SLAYER",
+  "short_name": "Omega Protocol",
+  "description": "WebGL2 3D tactical mech arena shooter created by Raj Pathak.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#040812",
+  "theme_color": "#040812",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
