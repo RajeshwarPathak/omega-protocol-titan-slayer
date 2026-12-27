@@ -856,9 +856,11 @@ class Engine3D {
         if (!gl) throw new Error('WebGL2 is required to run Omega Protocol.');
         this.gl = gl;
 
-        // Check float FBO support for true HDR Bloom
+        // Check float FBO + linear filtering support (required on mobile Adreno/Mali/Apple GPUs)
         const floatExt = gl.getExtension('EXT_color_buffer_float');
-        this.useHDR = !!floatExt;
+        const halfLin = gl.getExtension('OES_texture_half_float_linear');
+        // In WebGL2, HALF_FLOAT is filterable by default on most devices, but verify before enabling HDR
+        this.useHDR = !!(floatExt && (halfLin || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)));
 
         // Compile programs
         this.shadowProg = createProgram(gl, SHADOW_VS, SHADOW_FS);

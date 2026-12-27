@@ -1481,12 +1481,21 @@
     </div>
 </div>
 
-<script src="audio.js?v=26"></script>
-<script src="engine.js?v=26"></script>
-<script src="cloud.js?v=26"></script>
-<script src="game.js?v=26"></script>
+<script src="audio.js?v=27"></script>
+<script src="engine.js?v=27"></script>
+<script src="cloud.js?v=27"></script>
+<script src="game.js?v=27"></script>
 <script>
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+window.addEventListener('error', (ev) => {
+    if (!document.getElementById('err-banner') && ev.message) {
+        const d = document.createElement('div');
+        d.id = 'err-banner';
+        d.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;padding:10px;background:rgba(160,20,40,0.92);color:#fff;font:12px monospace;z-index:9999;border-radius:6px;';
+        d.textContent = 'Error: ' + ev.message;
+        document.body.appendChild(d);
+    }
+});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/localhost/i.test(location.hostname)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 </script>

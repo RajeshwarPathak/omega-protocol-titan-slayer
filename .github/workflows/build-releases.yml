@@ -58,7 +58,7 @@ jobs:
         run: |
           mkdir -p cap-app/www
           cp capacitor.config.json cap-app/
-          cp index.html audio.js engine.js game.js manifest.webmanifest sw.js cap-app/www/
+          cp index.html audio.js engine.js cloud.js game.js manifest.webmanifest sw.js cap-app/www/
           cp -r icons cap-app/www/
           cd cap-app
           npm init -y
@@ -84,7 +84,7 @@ jobs:
         run: |
           mkdir -p cap-app/www
           cp capacitor.config.json cap-app/
-          cp index.html audio.js engine.js game.js manifest.webmanifest sw.js cap-app/www/
+          cp index.html audio.js engine.js cloud.js game.js manifest.webmanifest sw.js cap-app/www/
           cp -r icons cap-app/www/
           cd cap-app
           npm init -y
