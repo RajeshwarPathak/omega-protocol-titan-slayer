@@ -1,9 +1,10 @@
-const CACHE = 'omega-protocol-v19';
+const CACHE = 'omega-protocol-v21';
 const ASSETS = [
   './',
   './index.html',
   './audio.js',
   './engine.js',
+  './cloud.js',
   './game.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

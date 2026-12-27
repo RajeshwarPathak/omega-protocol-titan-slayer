@@ -1,6 +1,6 @@
 {
   "name": "omega-protocol-titan-slayer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "OMEGA PROTOCOL: TITAN SLAYER - WebGL2 3D tactical mech arena shooter by Raj Pathak",
   "author": "Raj Pathak",
   "main": "electron-main.js",
@@ -17,6 +17,7 @@
       "audio.js",
       "engine.js",
       "game.js",
+      "cloud.js",
       "manifest.webmanifest",
       "sw.js",
       "electron-main.js",

@@ -455,6 +455,63 @@
         letter-spacing: 0.16em;
         color: rgba(130, 215, 255, 0.75);
     }
+    #lb-list {
+        width: min(560px, 90vw);
+        max-height: 54vh;
+        overflow-y: auto;
+        border: 1px solid rgba(88, 195, 255, 0.3);
+        background: rgba(6, 12, 24, 0.9);
+    }
+    .lb-row {
+        display: grid;
+        grid-template-columns: 44px 1fr 90px 64px 110px;
+        gap: 8px; align-items: center;
+        padding: 9px 12px;
+        font-family: var(--font-mono); font-size: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .lb-row.head {
+        position: sticky; top: 0;
+        background: rgba(12, 24, 44, 0.96);
+        font-size: 10px; letter-spacing: 0.14em; color: #7ea8cc;
+    }
+    .lb-row.me {
+        background: rgba(34, 230, 255, 0.14);
+        border-left: 3px solid var(--cyan);
+    }
+    .lb-rank-1 { color: #ffd83d; font-weight: 900; }
+    .lb-rank-2 { color: #d8e6f5; font-weight: 900; }
+    .lb-rank-3 { color: #ff9f56; font-weight: 900; }
+    .auth-input {
+        width: 100%;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-family: var(--font-mono); font-size: 13px;
+        color: #fff;
+        background: rgba(5, 12, 24, 0.92);
+        border: 1px solid rgba(88, 195, 255, 0.38);
+        outline: none;
+        user-select: text; -webkit-user-select: text;
+    }
+    .auth-input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(34, 230, 255, 0.35); }
+    .auth-msg {
+        min-height: 18px; margin-bottom: 8px;
+        font-family: var(--font-mono); font-size: 11px;
+        color: #ff6b81;
+    }
+    .auth-msg.ok { color: #42ffa2; }
+    .cloud-pill-row {
+        display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; justify-content: center;
+    }
+    .cloud-status {
+        margin-top: 8px;
+        font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em;
+        color: #7ee3ff;
+    }
+    @media (max-width: 560px) {
+        .lb-row { grid-template-columns: 36px 1fr 74px 48px; font-size: 11px; }
+        .lb-mech-col { display: none; }
+    }
     /* Bottom controls & active mods */
     #active-stats {
         position: absolute; bottom: 48px; left: 50%;
@@ -947,6 +1004,11 @@
         <button class="diff-btn" data-diff="veteran">VETERAN</button>
         <button class="diff-btn" data-diff="titan">TITAN MODE (FUN / NO REWARDS)</button>
     </div>
+    <div class="cloud-pill-row">
+        <button id="title-account-btn" class="diff-btn">SIGN IN / ACCOUNT</button>
+        <button id="title-lb-btn" class="diff-btn">GLOBAL RANK</button>
+    </div>
+    <div id="title-cloud-status" class="cloud-status">GUEST MODE • SIGN IN TO SAVE &amp; RANK</div>
     <button id="deploy-btn" class="cta-btn">DEPLOY</button>
     <div class="title-hint">WASD MOVE • MOUSE 360° AIM • AUTO-FIRE ON • SPACE DASH • Q / E / R-CLICK NOVA</div>
     <div style="margin-top:10px; font-family:var(--font-mono); font-size:11px; letter-spacing:0.22em; color:rgba(255,216,61,0.88);">CREATED BY RAJ PATHAK</div>
@@ -989,6 +1051,8 @@
         </div>
         <div style="margin-top:20px; display:flex; flex-direction:column; align-items:center;">
             <button id="resume-btn" class="cta-btn" style="margin-top:0">RESUME</button>
+            <button id="pause-account-btn" class="sec-btn">ACCOUNT &amp; CLOUD SAVE</button>
+            <button id="pause-lb-btn" class="sec-btn">GLOBAL RANK</button>
             <button id="restart-btn-pause" class="sec-btn">RESTART RUN</button>
         </div>
         <div style="margin-top:16px; font-family:var(--font-mono); font-size:10px; letter-spacing:0.2em; color:rgba(160,210,245,0.7);">CREATED BY RAJ PATHAK</div>
@@ -1009,15 +1073,64 @@
         </div>
         <div style="display:flex; flex-direction:column; align-items:center; margin-top:14px;">
             <button id="reboot-btn" class="cta-btn" style="margin-top:0">REBOOT [R]</button>
+            <button id="go-lb-btn" class="sec-btn">GLOBAL RANK</button>
             <button id="menu-btn-go" class="sec-btn">MAIN MENU</button>
         </div>
+        <div id="go-cloud-status" class="cloud-status"></div>
         <div style="margin-top:14px; font-family:var(--font-mono); font-size:10px; letter-spacing:0.2em; color:rgba(255,216,61,0.8);">CREATED BY RAJ PATHAK</div>
     </div>
 </div>
 
-<script src="audio.js?v=20"></script>
-<script src="engine.js?v=20"></script>
-<script src="game.js?v=20"></script>
+<!-- Account / Cloud Save Modal -->
+<div id="account-overlay" class="overlay hidden">
+    <div class="panel go-box" style="border-color:rgba(34,230,255,0.5); max-width:410px; width:92vw;">
+        <div class="go-title" style="color:var(--cyan); font-size:28px; text-shadow:0 0 22px rgba(34,230,255,0.65);">PILOT ACCOUNT</div>
+        <div id="auth-form-view" style="margin-top:16px; text-align:left;">
+            <div class="diff-row" style="margin:0 0 14px; justify-content:center;">
+                <button id="auth-tab-in" class="diff-btn active">SIGN IN</button>
+                <button id="auth-tab-up" class="diff-btn">CREATE ACCOUNT</button>
+            </div>
+            <input id="auth-name" class="auth-input hidden" type="text" maxlength="24" placeholder="Pilot Callsign (2–24 chars)" />
+            <input id="auth-email" class="auth-input" type="email" placeholder="Email address" />
+            <input id="auth-pass" class="auth-input" type="password" placeholder="Password (min 6 chars)" />
+            <div id="auth-msg" class="auth-msg"></div>
+            <button id="auth-submit-btn" class="cta-btn" style="width:100%; margin-top:4px; padding:12px 20px; font-size:15px;">SIGN IN</button>
+        </div>
+        <div id="auth-profile-view" class="hidden" style="margin-top:16px; text-align:left;">
+            <div class="go-grid" style="margin-top:6px;">
+                <div><div class="go-stat-lbl">CALLSIGN</div><div id="prof-name" class="go-stat-val" style="font-size:16px; color:var(--cyan)">—</div></div>
+                <div><div class="go-stat-lbl">BEST SCORE</div><div id="prof-score" class="go-stat-val" style="font-size:16px; color:var(--amber)">0</div></div>
+                <div><div class="go-stat-lbl">BEST WAVE</div><div id="prof-wave" class="go-stat-val" style="font-size:16px;">1</div></div>
+                <div><div class="go-stat-lbl">TOTAL KILLS</div><div id="prof-kills" class="go-stat-val" style="font-size:16px;">0</div></div>
+            </div>
+            <div id="prof-msg" class="auth-msg ok"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+                <button id="prof-save-btn" class="sec-btn" style="margin-top:4px;">SAVE TO CLOUD</button>
+                <button id="prof-load-btn" class="sec-btn" style="margin-top:4px;">LOAD SAVE</button>
+                <button id="prof-signout-btn" class="sec-btn" style="margin-top:4px; border-color:rgba(255,80,100,0.45); color:#ff7f93;">SIGN OUT</button>
+            </div>
+        </div>
+        <button id="account-close-btn" class="sec-btn" style="margin-top:16px;">CLOSE</button>
+    </div>
+</div>
+
+<!-- Global Leaderboard Modal -->
+<div id="lb-overlay" class="overlay hidden">
+    <div class="upg-header" style="margin-bottom:12px;">
+        <div class="upg-wave" style="color:var(--amber);">GLOBAL RANKINGS</div>
+        <div id="lb-sub" class="upg-sub">TOP 50 PILOTS WORLDWIDE</div>
+    </div>
+    <div id="lb-list"></div>
+    <div style="display:flex; gap:10px; margin-top:14px;">
+        <button id="lb-refresh-btn" class="sec-btn" style="margin-top:0;">REFRESH</button>
+        <button id="lb-close-btn" class="cta-btn" style="margin-top:0; padding:10px 34px; font-size:14px;">CLOSE</button>
+    </div>
+</div>
+
+<script src="audio.js?v=21"></script>
+<script src="engine.js?v=21"></script>
+<script src="cloud.js?v=21"></script>
+<script src="game.js?v=21"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

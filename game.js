@@ -10,6 +10,7 @@
     const canvas = document.getElementById('game-canvas');
     const engine = new Engine3D(canvas);
     const audio = new SoundEngine();
+    const cloud = new OmegaCloud();
 
     // -------- Constants & Dynamic Expanding Open Arena (no pillars) --------
     const BASE_ARENA_R = 26.0;    // Starts at 52 x 52 units
@@ -194,6 +195,37 @@
         rebootBtn: document.getElementById('reboot-btn'),
         menuBtnGo: document.getElementById('menu-btn-go'),
         activeStats: document.getElementById('active-stats'),
+        titleAccountBtn: document.getElementById('title-account-btn'),
+        titleLbBtn: document.getElementById('title-lb-btn'),
+        titleCloudStatus: document.getElementById('title-cloud-status'),
+        pauseAccountBtn: document.getElementById('pause-account-btn'),
+        pauseLbBtn: document.getElementById('pause-lb-btn'),
+        goLbBtn: document.getElementById('go-lb-btn'),
+        goCloudStatus: document.getElementById('go-cloud-status'),
+        accountOverlay: document.getElementById('account-overlay'),
+        authFormView: document.getElementById('auth-form-view'),
+        authProfileView: document.getElementById('auth-profile-view'),
+        authTabIn: document.getElementById('auth-tab-in'),
+        authTabUp: document.getElementById('auth-tab-up'),
+        authName: document.getElementById('auth-name'),
+        authEmail: document.getElementById('auth-email'),
+        authPass: document.getElementById('auth-pass'),
+        authMsg: document.getElementById('auth-msg'),
+        authSubmitBtn: document.getElementById('auth-submit-btn'),
+        profName: document.getElementById('prof-name'),
+        profScore: document.getElementById('prof-score'),
+        profWave: document.getElementById('prof-wave'),
+        profKills: document.getElementById('prof-kills'),
+        profMsg: document.getElementById('prof-msg'),
+        profSaveBtn: document.getElementById('prof-save-btn'),
+        profLoadBtn: document.getElementById('prof-load-btn'),
+        profSignoutBtn: document.getElementById('prof-signout-btn'),
+        accountCloseBtn: document.getElementById('account-close-btn'),
+        lbOverlay: document.getElementById('lb-overlay'),
+        lbSub: document.getElementById('lb-sub'),
+        lbList: document.getElementById('lb-list'),
+        lbRefreshBtn: document.getElementById('lb-refresh-btn'),
+        lbCloseBtn: document.getElementById('lb-close-btn'),
     };
 
     // -------- Game State --------
@@ -202,6 +234,9 @@
     let shopTab = 'upgrades'; // 'upgrades' | 'mechs' | 'skins'
     let difficulty = 'standard';
     let bestScore = Number(localStorage.getItem('omega_protocol_best') || 0);
+    let bestWave = Number(localStorage.getItem('omega_best_wave') || 1);
+    let totalKills = Number(localStorage.getItem('omega_total_kills') || 0);
+    let authMode = 'signin';
     let globalTime = 0;
 
     // Unlockable Paint Skins (apply to ANY mech!)
@@ -582,7 +617,10 @@
             localStorage.setItem('omega_unlocked_skins', JSON.stringify([...unlockedSkins]));
         }
         selectedSkinId = sk.id;
-        if (!isGodMode()) localStorage.setItem('omega_selected_skin', sk.id);
+        if (!isGodMode()) {
+            localStorage.setItem('omega_selected_skin', sk.id);
+            syncCloudNow();
+        }
         audio.upgrade();
         spawnBurst(player.x, player.y + 0.6, player.z, sk.trim || getCurrentMech().trim, 22, 9, 0.2);
         spawnPopup(player.x, 2.1, player.z, sk.name, sk.accent, 1.15);
@@ -601,6 +639,7 @@
         mechLevels[m.id] = lv + 1;
         localStorage.setItem('omega_mech_levels', JSON.stringify(mechLevels));
         if (selectedMechId === m.id) applyMechToPlayer(player, m, false);
+        syncCloudNow();
         audio.upgrade();
         spawnShockRing(player.x, player.z, m.trim, 7.2, 20, 0.42);
         spawnBurst(player.x, player.y + 0.6, player.z, [1.0, 0.85, 0.2], 28, 11, 0.24);
@@ -620,7 +659,10 @@
             localStorage.setItem('omega_unlocked_mechs', JSON.stringify([...unlockedMechs]));
         }
         selectedMechId = m.id;
-        if (!isGodMode()) localStorage.setItem('omega_selected_mech', m.id);
+        if (!isGodMode()) {
+            localStorage.setItem('omega_selected_mech', m.id);
+            syncCloudNow();
+        }
         applyMechToPlayer(player, m, false);
         audio.upgrade();
         spawnShockRing(player.x, player.z, m.trim, 6.2, 18, 0.38);
@@ -1002,6 +1044,8 @@
             return;
         }
         kills++;
+        totalKills++;
+        localStorage.setItem('omega_total_kills', String(totalKills));
         combo = Math.min(8, combo + 1);
         comboTimer = 3.6;
         if (combo > maxCombo) maxCombo = combo;
@@ -1187,6 +1231,11 @@
     }
 
     function openUpgradeScreen() {
+        if (!isGodMode() && waveNum > bestWave) {
+            bestWave = waveNum;
+            localStorage.setItem('omega_best_wave', String(bestWave));
+        }
+        if (!isGodMode()) syncCloudNow(true);
         state = 'upgrade';
         upgradeLockTimer = 0.35;
         document.body.classList.remove('playing-cursor');
@@ -1259,7 +1308,23 @@
         dom.goWave.textContent = String(waveNum);
         dom.goKills.textContent = String(kills);
         dom.goCombo.textContent = `×${maxCombo}`;
-        dom.goBadge.classList.toggle('hidden', score < bestScore || score === 0);
+        dom.goBadge.classList.toggle('hidden', isGodMode() || score < bestScore || score === 0);
+        if (!isGodMode()) {
+            if (waveNum > bestWave) {
+                bestWave = waveNum;
+                localStorage.setItem('omega_best_wave', String(bestWave));
+            }
+            if (cloud.isLoggedIn()) {
+                dom.goCloudStatus.textContent = 'SYNCING TO GLOBAL RANK...';
+                syncCloudNow(false).then(ok => {
+                    dom.goCloudStatus.textContent = ok ? 'CLOUD SAVE & GLOBAL RANK UPDATED' : 'OFFLINE — SAVED LOCALLY';
+                });
+            } else {
+                dom.goCloudStatus.textContent = 'SIGN IN TO SAVE PROGRESS & JOIN GLOBAL RANK';
+            }
+        } else {
+            dom.goCloudStatus.textContent = 'TITAN MODE — NO REWARDS OR RANK SUBMITTED';
+        }
         dom.gameoverOverlay.classList.remove('hidden');
     }
 
@@ -1562,6 +1627,17 @@
 
     // -------- Input Handlers --------
     window.addEventListener('keydown', e => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+            if (e.code === 'Escape') {
+                dom.accountOverlay.classList.add('hidden');
+                dom.lbOverlay.classList.add('hidden');
+            }
+            return;
+        }
+        if (e.code === 'Escape') {
+            if (!dom.accountOverlay.classList.contains('hidden')) { dom.accountOverlay.classList.add('hidden'); return; }
+            if (!dom.lbOverlay.classList.contains('hidden')) { dom.lbOverlay.classList.add('hidden'); return; }
+        }
         keys[e.code] = true;
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
             e.preventDefault();
@@ -3147,6 +3223,225 @@
         engine.render();
 
         requestAnimationFrame(frame);
+    }
+
+    // -------- Cloud Account, Save Sync & Global Leaderboard --------
+    function updateCloudUI() {
+        const u = cloud.getUser();
+        if (u) {
+            dom.titleAccountBtn.textContent = `PILOT: ${u.username.toUpperCase()}`;
+            dom.titleAccountBtn.classList.add('active');
+            dom.titleCloudStatus.textContent = `SIGNED IN AS ${u.username.toUpperCase()} • AUTO-SAVE ACTIVE`;
+            dom.authFormView.classList.add('hidden');
+            dom.authProfileView.classList.remove('hidden');
+            dom.profName.textContent = u.username.toUpperCase();
+            dom.profScore.textContent = formatNum(bestScore);
+            dom.profWave.textContent = String(bestWave);
+            dom.profKills.textContent = formatNum(totalKills);
+        } else {
+            dom.titleAccountBtn.textContent = 'SIGN IN / ACCOUNT';
+            dom.titleAccountBtn.classList.remove('active');
+            dom.titleCloudStatus.textContent = 'GUEST MODE • SIGN IN TO SAVE & RANK';
+            dom.authFormView.classList.remove('hidden');
+            dom.authProfileView.classList.add('hidden');
+        }
+    }
+
+    function applyCloudSave(row) {
+        if (!row) return;
+        if (Array.isArray(row.unlocked_mechs)) {
+            row.unlocked_mechs.forEach(id => { if (MECHS.some(m => m.id === id)) unlockedMechs.add(id); });
+            localStorage.setItem('omega_unlocked_mechs', JSON.stringify([...unlockedMechs]));
+        }
+        if (Array.isArray(row.unlocked_skins)) {
+            row.unlocked_skins.forEach(id => { if (SKINS.some(s => s.id === id)) unlockedSkins.add(id); });
+            localStorage.setItem('omega_unlocked_skins', JSON.stringify([...unlockedSkins]));
+        }
+        if (row.mech_levels && typeof row.mech_levels === 'object') {
+            for (const m of MECHS) {
+                const cloudLv = Math.max(1, Math.min(5, Number(row.mech_levels[m.id] || 1)));
+                mechLevels[m.id] = Math.max(getMechLevel(m.id), cloudLv);
+            }
+            localStorage.setItem('omega_mech_levels', JSON.stringify(mechLevels));
+        }
+        if (row.selected_mech && unlockedMechs.has(row.selected_mech)) {
+            selectedMechId = row.selected_mech;
+            localStorage.setItem('omega_selected_mech', selectedMechId);
+        }
+        if (row.selected_skin && unlockedSkins.has(row.selected_skin)) {
+            selectedSkinId = row.selected_skin;
+            localStorage.setItem('omega_selected_skin', selectedSkinId);
+        }
+        if (Number(row.best_score || 0) > bestScore) {
+            bestScore = Number(row.best_score);
+            localStorage.setItem('omega_protocol_best', String(bestScore));
+        }
+        if (Number(row.best_wave || 1) > bestWave) {
+            bestWave = Number(row.best_wave);
+            localStorage.setItem('omega_best_wave', String(bestWave));
+        }
+        if (Number(row.total_kills || 0) > totalKills) {
+            totalKills = Number(row.total_kills);
+            localStorage.setItem('omega_total_kills', String(totalKills));
+        }
+        dom.bestText.textContent = `BEST ${String(bestScore).padStart(7, '0')}`;
+        updateCloudUI();
+    }
+
+    async function syncCloudNow() {
+        if (!cloud.isLoggedIn() || isGodMode()) return false;
+        try {
+            await cloud.pushSave({
+                best_score: bestScore,
+                best_wave: bestWave,
+                total_kills: totalKills,
+                unlocked_mechs: [...unlockedMechs],
+                mech_levels: mechLevels,
+                selected_mech: selectedMechId,
+                unlocked_skins: [...unlockedSkins],
+                selected_skin: selectedSkinId
+            });
+            if (bestScore > 0 || bestWave > 1) {
+                await cloud.pushLeaderboard({
+                    best_score: bestScore,
+                    best_wave: bestWave,
+                    total_kills: totalKills,
+                    mech_name: getCurrentMech().name
+                });
+            }
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function openAccountModal() {
+        dom.authMsg.textContent = '';
+        dom.authMsg.className = 'auth-msg';
+        dom.profMsg.textContent = '';
+        updateCloudUI();
+        dom.accountOverlay.classList.remove('hidden');
+    }
+
+    async function openLeaderboardModal() {
+        dom.lbOverlay.classList.remove('hidden');
+        dom.lbList.innerHTML = '<div style="padding:20px; text-align:center; font-family:var(--font-mono); color:#8fcfff;">LOADING GLOBAL RANKINGS...</div>';
+        try {
+            const rows = await cloud.fetchLeaderboard(50);
+            const myId = cloud.getUser() ? cloud.getUser().id : null;
+            let html = '<div class="lb-row head"><div>#</div><div>PILOT</div><div>SCORE</div><div>WAVE</div><div class="lb-mech-col">MECH</div></div>';
+            if (!rows || rows.length === 0) {
+                html += '<div style="padding:24px; text-align:center; font-family:var(--font-mono); color:#9dc7ea;">NO RANKED PILOTS YET — BE THE FIRST!</div>';
+                dom.lbSub.textContent = 'TOP 50 PILOTS WORLDWIDE';
+            } else {
+                let myRank = -1;
+                rows.forEach((r, i) => {
+                    const rank = i + 1;
+                    if (myId && r.user_id === myId) myRank = rank;
+                    const cls = rank <= 3 ? `lb-rank-${rank}` : '';
+                    const safeName = String(r.username || 'PILOT').replace(/[<>&"]/g, '');
+                    const safeMech = String(r.mech_name || 'VANGUARD').replace(/[<>&"]/g, '').replace('MK-I ', '').replace('RX-9 ', '').replace('BR-7 ', '').replace('OM-X ', '');
+                    html += `<div class="lb-row${myId && r.user_id === myId ? ' me' : ''}">
+                        <div class="${cls}">${rank}</div>
+                        <div class="${cls}">${safeName}</div>
+                        <div style="color:#ffd83d; font-weight:700;">${formatNum(r.best_score)}</div>
+                        <div>W${r.best_wave}</div>
+                        <div class="lb-mech-col" style="color:#8dc2e8; font-size:10px;">${safeMech}</div>
+                    </div>`;
+                });
+                dom.lbSub.textContent = myRank > 0 ? `YOUR GLOBAL RANK: #${myRank} OF ${rows.length}` : 'TOP 50 PILOTS WORLDWIDE';
+            }
+            dom.lbList.innerHTML = html;
+        } catch (_) {
+            dom.lbList.innerHTML = '<div style="padding:20px; text-align:center; font-family:var(--font-mono); color:#ff6b81;">COULD NOT REACH LEADERBOARD (OFFLINE?)</div>';
+        }
+    }
+
+    // Bind Account & Leaderboard UI
+    dom.titleAccountBtn.addEventListener('click', openAccountModal);
+    dom.pauseAccountBtn.addEventListener('click', openAccountModal);
+    dom.titleLbBtn.addEventListener('click', openLeaderboardModal);
+    dom.pauseLbBtn.addEventListener('click', openLeaderboardModal);
+    dom.goLbBtn.addEventListener('click', openLeaderboardModal);
+    dom.lbRefreshBtn.addEventListener('click', openLeaderboardModal);
+    dom.accountCloseBtn.addEventListener('click', () => dom.accountOverlay.classList.add('hidden'));
+    dom.lbCloseBtn.addEventListener('click', () => dom.lbOverlay.classList.add('hidden'));
+
+    dom.authTabIn.addEventListener('click', () => {
+        authMode = 'signin';
+        dom.authTabIn.classList.add('active');
+        dom.authTabUp.classList.remove('active');
+        dom.authName.classList.add('hidden');
+        dom.authSubmitBtn.textContent = 'SIGN IN';
+        dom.authMsg.textContent = '';
+    });
+    dom.authTabUp.addEventListener('click', () => {
+        authMode = 'signup';
+        dom.authTabUp.classList.add('active');
+        dom.authTabIn.classList.remove('active');
+        dom.authName.classList.remove('hidden');
+        dom.authSubmitBtn.textContent = 'CREATE ACCOUNT';
+        dom.authMsg.textContent = '';
+    });
+    dom.authSubmitBtn.addEventListener('click', async () => {
+        dom.authMsg.className = 'auth-msg';
+        dom.authMsg.textContent = 'CONNECTING...';
+        dom.authSubmitBtn.disabled = true;
+        try {
+            if (authMode === 'signup') {
+                const res = await cloud.signUp(dom.authEmail.value, dom.authPass.value, dom.authName.value);
+                if (res.needsConfirm) {
+                    dom.authMsg.className = 'auth-msg ok';
+                    dom.authMsg.textContent = 'Account created! Check your email to confirm, then sign in.';
+                    return;
+                }
+            } else {
+                await cloud.signIn(dom.authEmail.value, dom.authPass.value);
+            }
+            const existing = await cloud.fetchSave().catch(() => null);
+            if (existing) applyCloudSave(existing);
+            await syncCloudNow();
+            updateCloudUI();
+            dom.profMsg.textContent = 'CLOUD SYNCED & READY!';
+        } catch (err) {
+            dom.authMsg.className = 'auth-msg';
+            dom.authMsg.textContent = err.message || 'Authentication error.';
+        } finally {
+            dom.authSubmitBtn.disabled = false;
+        }
+    });
+    dom.profSaveBtn.addEventListener('click', async () => {
+        dom.profMsg.textContent = 'SAVING...';
+        const ok = await syncCloudNow();
+        dom.profMsg.className = ok ? 'auth-msg ok' : 'auth-msg';
+        dom.profMsg.textContent = ok ? 'SAVED TO CLOUD & RANK UPDATED!' : 'SAVE FAILED (OR GOD MODE ACTIVE).';
+    });
+    dom.profLoadBtn.addEventListener('click', async () => {
+        dom.profMsg.textContent = 'LOADING...';
+        try {
+            const row = await cloud.fetchSave();
+            if (row) {
+                applyCloudSave(row);
+                dom.profMsg.className = 'auth-msg ok';
+                dom.profMsg.textContent = 'CLOUD SAVE LOADED!';
+            } else {
+                dom.profMsg.className = 'auth-msg';
+                dom.profMsg.textContent = 'NO CLOUD SAVE FOUND YET.';
+            }
+        } catch (_) {
+            dom.profMsg.className = 'auth-msg';
+            dom.profMsg.textContent = 'FAILED TO LOAD CLOUD SAVE.';
+        }
+    });
+    dom.profSignoutBtn.addEventListener('click', async () => {
+        await cloud.signOut();
+        updateCloudUI();
+    });
+
+    // Restore & sync existing signed-in session silently on load
+    updateCloudUI();
+    if (cloud.isLoggedIn()) {
+        cloud.fetchSave().then(row => { if (row) applyCloudSave(row); }).catch(() => {});
     }
 
     // Initial UI values
